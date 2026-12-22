@@ -5,11 +5,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { createRoomBackground } from './room-background.js?v=6';
-import { getLanguage, setLanguage, translate } from './language.js?v=3';
+import { createRoomBackground } from './room-background.js?v=7';
+import { getLanguage, setLanguage, translate } from './language.js?v=12';
+import { createMagazineViewer } from './magazine.js?v=7';
 
 // =====================================
 // SCENE + LIGHTING
@@ -367,6 +369,16 @@ const bloomComposite = new ShaderPass(new THREE.ShaderMaterial({
   fragmentShader: `uniform sampler2D baseTexture; uniform sampler2D bloomTexture; varying vec2 vUv; void main() { vec4 base = texture2D(baseTexture, vUv); vec3 bloom = texture2D(bloomTexture, vUv).rgb; gl_FragColor = vec4(base.rgb + bloom, base.a); }`
 }), 'baseTexture');
 finalComposer.addPass(bloomComposite);
+const introBokehPass = new BokehPass(scene, camera, {
+  focus: 1,
+  aperture: 0.0007,
+  maxblur: 0.006
+});
+introBokehPass.materialBokeh.fragmentShader = introBokehPass.materialBokeh.fragmentShader
+  .replace('float factor = ( focus + viewZ );', 'float factor = -max(0.0, -viewZ - focus);')
+  .replace('gl_FragColor.a = 1.0;', '');
+introBokehPass.enabled = false;
+finalComposer.addPass(introBokehPass);
 finalComposer.addPass(new OutputPass());
 
 // Liquid twist + blur for site panels and room artwork.
@@ -467,8 +479,6 @@ function restoreBloomMaterials(object) {
 // CAMERA CONTROLS
 // =====================================
 const controls = new OrbitControls(camera, renderer.domElement);
-// Set to false when the site is ready to welcome everyone without a password.
-const previewPasswordRequired = true;
 let previewGateActive = true;
 controls.enabled = !previewGateActive;
 controls.enableDamping = true;
@@ -520,32 +530,19 @@ const startupCompletedAssets = new Set();
 const startupScreen = document.getElementById('startup-screen');
 const previewGate = document.getElementById('preview-gate');
 const previewForm = document.getElementById('preview-form');
-const previewPassword = document.getElementById('preview-password');
-const previewError = document.getElementById('preview-error');
 const previewSubmit = previewForm.querySelector('button');
-document.getElementById('preview-coming-soon').hidden = !previewPasswordRequired;
-document.getElementById('preview-welcome').hidden = previewPasswordRequired;
-document.querySelector('.preview-description').hidden = !previewPasswordRequired;
-document.getElementById('preview-teaser').hidden = !previewPasswordRequired;
-document.getElementById('preview-password-description').hidden = !previewPasswordRequired;
-document.getElementById('preview-password-label').hidden = !previewPasswordRequired;
-previewPassword.hidden = !previewPasswordRequired;
-previewPassword.required = previewPasswordRequired;
 let languageAnimations = [];
 document.querySelectorAll('input[name="language"]').forEach((input) => {
   input.addEventListener('change', () => {
     setLanguage(input.value);
-    if (previewError.textContent) previewError.textContent = translate(previewError.dataset.message);
     renderPortfolioCards();
     languageAnimations.forEach((animation) => animation.cancel());
     languageAnimations = [];
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const translatedElements = [
-        document.getElementById('preview-welcome'),
+        document.getElementById('preview-title'),
         document.querySelector('.preview-description'),
-        document.getElementById('preview-password-label'),
-        previewSubmit,
-        previewError
+        previewSubmit
       ];
       languageAnimations = translatedElements
         .filter((element) => element.offsetParent !== null && element.textContent.trim())
@@ -560,33 +557,10 @@ setLanguage('de');
 let startupReady = false;
 let startupScreenDismissed = false;
 
-previewForm.addEventListener('submit', async (event) => {
+previewForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  previewSubmit.disabled = true;
-  previewError.textContent = '';
-  try {
-    if (previewPasswordRequired) {
-      if (!window.crypto?.subtle) throw new Error('Password check requires HTTPS');
-      const bytes = new TextEncoder().encode(previewPassword.value);
-      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      if (hash !== '81366d623470b6905c10929a704b256ede343c30e35c195c3e2746c7b1f65dd3') {
-        previewError.dataset.message = 'Das Passwort stimmt leider nicht. Versuch es noch einmal.';
-        previewError.textContent = translate(previewError.dataset.message);
-        previewPassword.select();
-        return;
-      }
-    }
-    previewPassword.value = '';
-    previewGate.hidden = true;
-    previewGateActive = false;
-  } catch (error) {
-    console.error('Preview password check failed:', error);
-    previewError.dataset.message = 'Die Prüfung funktioniert gerade nicht. Bitte verwende eine sichere HTTPS-Verbindung.';
-    previewError.textContent = translate(previewError.dataset.message);
-  } finally {
-    previewSubmit.disabled = false;
-  }
+  previewGate.hidden = true;
+  previewGateActive = false;
 });
 
 function updateStartupProgress(asset, progress, completed = false) {
@@ -609,7 +583,7 @@ function dismissStartupScreen() {
     startupScreen.setAttribute('aria-hidden', 'true');
     window.setTimeout(() => {
       startupScreen.remove();
-      if (previewGateActive) (previewPasswordRequired ? previewPassword : previewSubmit).focus();
+      if (previewGateActive) previewSubmit.focus();
     }, 650);
   }, 1000);
 }
@@ -620,12 +594,23 @@ const introCaptionMeasure = document.getElementById('intro-caption-measure');
 const introContinue = document.getElementById('intro-continue');
 const introSkipButton = document.getElementById('intro-skip');
 const siteHeader = document.getElementById('site-header');
+const controlsHelpToggle = document.getElementById('controls-help-toggle');
+const controlsHelpDialog = document.getElementById('controls-help');
+const controlsHelpClose = document.getElementById('controls-help-close');
+const magazineDialog = document.getElementById('magazine-viewer');
 const aboutRoomBack = document.getElementById('about-room-back');
 const sitePanels = [
   { toggle: document.getElementById('about-toggle'), overlay: document.getElementById('about-overlay') },
   { toggle: document.getElementById('contact-toggle'), overlay: document.getElementById('contact-overlay') },
   { toggle: document.getElementById('portfolio-toggle'), overlay: document.getElementById('portfolio-overlay') }
 ].filter((panel) => panel.toggle && panel.overlay);
+const updateControlsHelpVisibility = () => {
+  const suppressed = controlsHelpDialog.open || magazineDialog.open || artworkViewer?.open || Boolean(characterAboutView) ||
+    sitePanels.some((panel) => panel.toggle.getAttribute('aria-expanded') === 'true');
+  controlsHelpToggle.inert = Boolean(suppressed);
+  controlsHelpToggle.classList.toggle('is-suppressed', Boolean(suppressed));
+};
+const magazineViewer = createMagazineViewer(magazineDialog, getLanguage, updateControlsHelpVisibility);
 let panelCloseTimer = null;
 const mascotImage = document.querySelector('.portfolio-mascot');
 mascotImage?.decode?.().catch(() => {});
@@ -671,6 +656,7 @@ const showSitePanel = (activePanel, { fromCharacter = false } = {}) => {
     }
   }
   aboutLiquifyTarget = activePanel ? 1 : 0;
+  updateControlsHelpVisibility();
 };
 
 for (const panel of sitePanels) {
@@ -684,14 +670,66 @@ for (const panel of sitePanels) {
 }
 aboutRoomBack.addEventListener('click', () => showSitePanel(null));
 document.getElementById('site-header-name')?.addEventListener('click', () => showSitePanel(null));
+let controlsHelpCloseTimer = null;
+const closeControlsHelp = () => {
+  if (!controlsHelpDialog.open || controlsHelpDialog.classList.contains('is-closing')) return;
+  controlsHelpDialog.classList.add('is-closing');
+  controlsHelpDialog.classList.remove('is-visible');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    controlsHelpDialog.close();
+  } else {
+    controlsHelpCloseTimer = window.setTimeout(() => controlsHelpDialog.close(), 500);
+  }
+};
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !document.getElementById('artwork-viewer')?.open) showSitePanel(null);
+  if (event.key !== 'Escape') return;
+  if (magazineDialog.open) return;
+  if (controlsHelpDialog.open) {
+    event.preventDefault();
+    closeControlsHelp();
+  } else if (!document.getElementById('artwork-viewer')?.open) {
+    showSitePanel(null);
+  }
+});
+
+controlsHelpToggle.addEventListener('click', () => {
+  isCharacterHovered = false;
+  setHoveredDrawing(null);
+  isLavaLampHovered = false;
+  renderer.domElement.style.cursor = 'grab';
+  controlsHelpDialog.scrollTop = 0;
+  controlsHelpDialog.showModal();
+  window.requestAnimationFrame(() => {
+    if (controlsHelpDialog.open && !controlsHelpDialog.classList.contains('is-closing')) {
+      controlsHelpDialog.classList.add('is-visible');
+    }
+  });
+  controlsHelpToggle.setAttribute('aria-expanded', 'true');
+  updateControlsHelpVisibility();
+});
+controlsHelpClose.addEventListener('click', closeControlsHelp);
+controlsHelpDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeControlsHelp();
+});
+controlsHelpDialog.addEventListener('close', () => {
+  window.clearTimeout(controlsHelpCloseTimer);
+  controlsHelpCloseTimer = null;
+  controlsHelpDialog.classList.remove('is-visible', 'is-closing');
+  controlsHelpToggle.setAttribute('aria-expanded', 'false');
+  updateControlsHelpVisibility();
+  if (!controlsHelpToggle.inert) controlsHelpToggle.focus();
 });
 
 const revealSiteHeader = () => {
   if (!siteHeader || !siteHeader.hidden) return;
   siteHeader.hidden = false;
-  window.requestAnimationFrame(() => siteHeader.classList.add('is-visible'));
+  controlsHelpToggle.hidden = false;
+  window.requestAnimationFrame(() => {
+    siteHeader.classList.add('is-visible');
+    controlsHelpToggle.classList.add('is-visible');
+  });
 };
 
 const roomCameraPosition = new THREE.Vector3();
@@ -705,8 +743,9 @@ const introLines = [
   'Hallo, ich bin Roisin!',
   'Willkommen in meiner Welt.',
   'Mit der Maus oder dem Trackpad kannst du klicken und ziehen, um dich umzusehen.',
+  'Halte die Umschalttaste (Shift) gedrückt und klicke und ziehe, um den Raum zu verschieben.',
   'Mit dem Mausrad kannst du zoomen, oder am Trackpad mit zwei Fingern spreizen oder zusammenziehen.',
-  'Du kannst auf die Zeichnungen am Boden oder die Poster an der Wand klicken, um sie anzusehen.',
+  'Klicke auf Zeichnungen am Boden, Poster an der Wand und weitere Dinge im Raum.',
   'Du kannst auch mich anklicken, um mehr über mich herauszufinden.',
   "Das war's. Viel Spass!"
 ];
@@ -732,6 +771,8 @@ let isCharacterHovered = false;
 let characterHoverBlink = 0;
 let roomCameraReady = false;
 let introState = 'waiting';
+let introFocusAmount = 0;
+const introFocusViewPosition = new THREE.Vector3();
 let introTransition = null;
 let introLineIndex = 0;
 let introLineToken = 0;
@@ -781,6 +822,7 @@ function openCharacterAbout() {
     position: camera.position.clone(),
     target: controls.target.clone()
   };
+  updateControlsHelpVisibility();
   controls.enabled = false;
   const closePosition = introCameraTarget.clone().addScaledVector(
     characterFrontDirection, Math.max(roomLightingScale * 0.25, 8)
@@ -819,6 +861,7 @@ function updateCharacterAboutCamera() {
     if (transition.returning) {
       characterAboutView = null;
       controls.enabled = true;
+      updateControlsHelpVisibility();
     }
   }
 }
@@ -1244,6 +1287,17 @@ function configureRoomMaterials(root, bakedLighting = false) {
       });
       object.material = Array.isArray(object.material) ? bakedMaterials : bakedMaterials[0];
     }
+
+    if (/^page\d*$/.test(object.name)) {
+      const pageMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      const frontMaterials = pageMaterials.map((material) => {
+        const copy = material.clone();
+        // Thin pages can show their underside through the top when both sides render.
+        copy.side = THREE.FrontSide;
+        return copy;
+      });
+      object.material = Array.isArray(object.material) ? frontMaterials : frontMaterials[0];
+    }
   });
 }
 
@@ -1482,6 +1536,19 @@ const sketchbookGalleryItems = [
   { type: 'image', title: 'Beasteater Plakat', detail: 'Mit IbisPaint X erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster_03.png' }
 ];
 
+const posterGalleryItems = [
+  { type: 'image', title: 'Plakat', detail: 'Mit Ibispaint X Erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster_03.png' },
+  { type: 'image', title: 'Plakat', detail: 'Mit Ibispaint X Erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster_02.png' },
+  { type: 'image', title: 'Plakat', detail: 'Mit Ibispaint X Erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster.png' }
+];
+
+const posterArtwork = (index) => ({
+  ...posterGalleryItems[index],
+  gallery: posterGalleryItems,
+  initialGalleryIndex: index,
+  hoverAxis: [1, 0, 0]
+});
+
 const floorArtworkByName = new Map([
   ['page', {
     title: 'Still Leben',
@@ -1513,45 +1580,12 @@ const floorArtworkByName = new Map([
     detail: 'mit IbisPaint X Erstellt',
     image: './isometric_room_starterfile.fbm/hina_luna_drawing_final.png'
   }],
-  ['Plane003', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster_03.png',
-    hoverAxis: [1, 0, 0],
-    hoverDistance: 0.18
-  }],
-  ['Plane004', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster_02.png',
-    hoverAxis: [1, 0, 0],
-    hoverDistance: 0.18
-  }],
-  ['Plane005', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster.png',
-    hoverAxis: [1, 0, 0],
-    hoverDistance: 0.18
-  }],
-  ['beasteater_poster_01', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster_03.png',
-    hoverAxis: [1, 0, 0]
-  }],
-  ['beasteater_poster_02', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster_02.png',
-    hoverAxis: [1, 0, 0]
-  }],
-  ['Plane.005', {
-    title: 'Plakat',
-    detail: 'Mit Ibispaint X Erstellt',
-    image: './isometric_room_starterfile.fbm/beasteater_poster.png',
-    hoverAxis: [1, 0, 0]
-  }],
+  ['Plane003', posterArtwork(0)],
+  ['Plane004', posterArtwork(1)],
+  ['Plane005', posterArtwork(2)],
+  ['beasteater_poster_01', posterArtwork(0)],
+  ['beasteater_poster_02', posterArtwork(1)],
+  ['Plane.005', posterArtwork(2)],
   ['cat_page', {
     title: 'Robot Katze',
     detail: 'Bleistiftzeichnung',
@@ -1570,12 +1604,19 @@ const floorArtworkByName = new Map([
   ['Sketchbook', {
     title: 'Skizzenbuch',
     detail: 'Zeichnungen',
+    glow: true,
     gallery: sketchbookGalleryItems
+  }],
+  ['magazine', {
+    title: 'Your Face',
+    detail: 'Magazin',
+    magazine: true
   }],
   ['ipad', {
     title: 'Digital Portfolio',
     detail: 'Art & Animation',
     hoverDistance: 0.5,
+    glow: true,
     gallery: ipadGalleryItems
   }]
 ]);
@@ -1588,29 +1629,20 @@ function preloadArtworkImage(imagePath) {
     const image = new Image();
     image.src = imagePath;
 
-    const load = typeof image.decode === 'function'
+    const loading = typeof image.decode === 'function'
       ? image.decode().then(() => image)
       : new Promise((resolve, reject) => {
           image.addEventListener('load', () => resolve(image), { once: true });
           image.addEventListener('error', reject, { once: true });
         });
-
+    const load = loading.catch((error) => {
+      artworkImageLoads.delete(imagePath);
+      throw error;
+    });
     artworkImageLoads.set(imagePath, load);
   }
 
   return artworkImageLoads.get(imagePath);
-}
-
-for (const artwork of new Set(floorArtworkByName.values())) {
-  const imagePaths = artwork.gallery
-    ? artwork.gallery.filter((item) => item.type === 'image').map((item) => item.image)
-    : artwork.image ? [artwork.image] : [];
-
-  for (const imagePath of imagePaths) {
-    preloadArtworkImage(imagePath).catch((error) => {
-      console.error('Artwork preload failed:', error);
-    });
-  }
 }
 
 const interactiveDrawings = [];
@@ -1682,7 +1714,7 @@ function initializeFloorArtwork(room) {
     object.userData.artworkBrightMaterials = brightMaterials;
     object.userData.artworkBrightness = 1;
 
-    if (artwork.gallery) {
+    if (artwork.glow) {
       const glowMaterials = [];
       object.traverse((child) => {
         if (!child.isMesh) return;
@@ -1801,8 +1833,13 @@ async function showFloorArtwork(drawing) {
 
   isCharacterHovered = false;
   const artwork = drawing.userData.artwork;
+  if (artwork.magazine) {
+    setHoveredDrawing(null);
+    magazineViewer.open({ fromRoom: true });
+    return;
+  }
   activeArtworkItems = artwork.gallery ?? [{ ...artwork, type: 'image' }];
-  activeArtworkIndex = 0;
+  activeArtworkIndex = artwork.initialGalleryIndex ?? 0;
 
   setHoveredDrawing(null);
   await showArtworkSlide(activeArtworkIndex);
@@ -1952,7 +1989,10 @@ async function showArtworkSlide(index, direction = 1) {
   artworkViewerPrevious.disabled = activeArtworkIndex === 0;
   artworkViewerNext.disabled = activeArtworkIndex === activeArtworkItems.length - 1;
 
-  if (!artworkViewer.open) artworkViewer.showModal();
+  if (!artworkViewer.open) {
+    artworkViewer.showModal();
+    updateControlsHelpVisibility();
+  }
 
   try {
     if (item.type === 'video') {
@@ -1975,9 +2015,11 @@ async function showArtworkSlide(index, direction = 1) {
       return;
     }
 
+    artworkViewerDetail.textContent = getLanguage() === 'en' ? 'Loading…' : 'Wird geladen…';
     const readyImage = await preloadArtworkImage(item.image);
     if (requestId !== artworkRequestId || !artworkViewer.open) return;
 
+    artworkViewerDetail.textContent = translate(item.detail);
     artworkViewerImage.hidden = false;
     artworkViewerImage.alt = `${translate(item.title)}, ${translate(item.detail)}`;
     artworkViewerImage.src = readyImage.src;
@@ -2031,7 +2073,7 @@ function closeArtworkViewer() {
 }
 
 function clearRoomArtworkBlur() {
-  if (aboutLiquifyTarget) return;
+  if (aboutLiquifyTarget || controlsHelpDialog.open) return;
   aboutLiquify = 0;
   liquifyWarp = 0;
   liquifyPass.uniforms.uAmount.value = 0;
@@ -2040,9 +2082,12 @@ function clearRoomArtworkBlur() {
 }
 
 const portfolioRoot = './WEB_PORTFOLIO';
+const magazineCover = './assets/magazine/page-01.webp';
+const dogCover = './assets/hund_skulptur_cover.jpg';
 const dogProject = {
   title: 'Hund Skulptur',
   items: [
+    { type: 'image', src: dogCover, label: 'Titelbild' },
     { type: 'image', src: `${portfolioRoot}/3D/hund_skulptur_final_01.jpeg`, label: 'Ansicht 1' },
     { type: 'image', src: `${portfolioRoot}/3D/hund_skulptur_final_02.jpg`, label: 'Ansicht 2' },
     { type: 'image', src: `${portfolioRoot}/3D/hund_skulptur_detail.jpeg`, label: 'Detail' },
@@ -2053,6 +2098,12 @@ const dogProject = {
 };
 
 const portfolioProjects = {
+  'roisin_gurokawa_doodle_06.jpg': {
+    items: [
+      { type: 'image', src: `${portfolioRoot}/DIGITAL/roisin_illustrator_02.webp`, label: 'Skizze' },
+      { type: 'image', src: `${portfolioRoot}/DIGITAL/roisin_gurokawa_doodle_04.png`, label: 'Digitale Ausarbeitung' }
+    ]
+  },
   'beasteater_poster_web.jpg': {
     items: [
       { type: 'image', src: `${portfolioRoot}/DIGITAL/beasteater_poster_web.jpg`, label: 'Plakat' },
@@ -2103,6 +2154,17 @@ const portfolioProjects = {
       { type: 'image', src: `${portfolioRoot}/ANALOG/woman_portrait_right_web.png`, label: 'Einzelzeichnung 2' }
     ]
   },
+  './assets/roisin_lowkey_portrait_web.jpg': {
+    items: [
+      { type: 'image', src: `${portfolioRoot}/ANALOG/roisin_lowkey_referenz.png`, label: 'Bearbeitete Referenz' },
+      { type: 'image', src: `${portfolioRoot}/ANALOG/roisin_lowkey_refrenz_og.jpg`, label: 'Originalreferenz' }
+    ]
+  },
+  './assets/roisin_tessellation_final_web.jpg?v=2': {
+    items: [
+      { type: 'image', src: './assets/roisin_tessellation_web.jpg?v=2', label: 'Einzelmotiv' }
+    ]
+  },
   './assets/pikmin_lampe_cover.jpg': {
     items: [
       { type: 'image', src: './assets/pikmin_lampe_cover.jpg', label: 'Titelbild' },
@@ -2112,7 +2174,7 @@ const portfolioProjects = {
       { type: 'pdf', src: `${portfolioRoot}/3D/roisin_papierlampe_v01.pdf`, label: 'Projektdokumentation' }
     ]
   },
-  'hund_skulptur_final_02.jpg': dogProject
+  [dogCover]: dogProject
 };
 
 const digital3DAnimations = [
@@ -2128,6 +2190,10 @@ const portfolioCategories = [
     name: 'Digital',
     subtitle: 'Illustration · Poster · Animation',
     items: [
+      [magazineCover, 'Your Face', 'Magazin',
+        'Ein Magazin über alternative Make-up-Stile.'],
+      ['roisin_gurokawa_doodle_06.jpg', 'Illustrator Projekt', 'Digitale Zeichnung',
+        'Für diese Illustration habe ich in Adobe Illustrator ein gespiegeltes Gesicht mit kräftigen Farben und verspielten Details gestaltet. Hier sieht man auch die Skizze und die digitale Ausarbeitung.'],
       ['roisin_charakterdesign_final.png', 'Charakterdesign', 'Digitale Zeichnung',
         'Für dieses Charakterdesign habe ich meine Figur von vorne und von der Seite gezeichnet. Hier ist auch eine andere Farbversion zu sehen.'],
       ['roisin_tiger_final_digital.jpg', 'Tiger', 'Digitale Zeichnung',
@@ -2158,6 +2224,12 @@ const portfolioCategories = [
     name: 'Analog',
     subtitle: 'Zeichnung · Aquarell · Bleistift',
     items: [
+      ['./assets/roisin_lowkey_portrait_web.jpg', 'Low-Key-Portrait', 'Portrait',
+        'Für dieses Portrait habe ich mit starken Hell-Dunkel-Kontrasten gearbeitet. Hier sieht man auch das Originalfoto und die bearbeitete Referenz.'],
+      ['./assets/roisin_tessellation_final_web.jpg?v=2', 'Tessellation', 'Bleistiftzeichnung',
+        'Für diese Tessellation habe ich ein Motiv mit Figuren und Fischen gezeichnet und zu einem wiederholten Muster zusammengesetzt.'],
+      ['./assets/roisin_skizzenbuch_web.jpg', 'Skizzenbuch', 'Illustration',
+        'Für mein Skizzenbuch habe ich einen Umschlag mit einem Portrait, Schrift und verspielten Formen gestaltet.'],
       ['roisin_stilleben_auqarell_web.jpg', 'Stillleben Aquarell', 'Aquarell',
         'Dieses Stillleben habe ich mit Aquarellfarben gemalt. Die verschiedenen Gegenstände stehen vor einem pinken Hintergrund.'],
       ['roisin-wasserfarbe-zeichnung-01.jpg', 'Wasserfarbe', 'Aquarell',
@@ -2191,7 +2263,7 @@ const portfolioCategories = [
     name: '3D',
     subtitle: 'Skulptur · Ton · Fimo',
     items: [
-      ['hund_skulptur_final_02.jpg', 'Hund Skulptur', 'Skulptur',
+      [dogCover, 'Hund Skulptur', 'Skulptur',
         'Für dieses Projekt habe ich eine Skulptur von einem sitzenden Hund mit Flügeln gestaltet. Hier sieht man sie aus verschiedenen Blickwinkeln, Bilder vom Prozess und meine Projektdokumentation.'],
       ['./assets/pikmin_lampe_cover.jpg', 'Pikmin Lampe', 'Papierlampe',
         'Für dieses Projekt habe ich eine Papierlampe in Form eines Pikmin gestaltet. Hier sieht man Bilder vom Prozess und meine Projektdokumentation.'],
@@ -2209,7 +2281,7 @@ const portfolioCategories = [
     const videoConfig = ipadGalleryItems.find((entry) => entry.src === path && entry.chromaKey);
     return file.endsWith('.mp4')
       ? { type: 'video', title, detail, src: path, project, chromaKey: videoConfig?.chromaKey, chromaCrop: videoConfig?.chromaCrop, chromaErode: videoConfig?.chromaErode }
-      : { type: 'image', title, detail, image: path, project };
+      : { type: 'image', title, detail, image: path, project, magazine: file === magazineCover };
   })
 }));
 
@@ -2390,6 +2462,7 @@ function showArtworkProject(index) {
   if (!artworkViewer.open) {
     artworkViewer.classList.add('is-project-opening');
     artworkViewer.showModal();
+    updateControlsHelpVisibility();
   }
   artworkViewer.scrollTop = 0;
   artworkProjectBack.focus();
@@ -2547,9 +2620,13 @@ function showPortfolioCategory(category) {
       tile.append(media);
 
       tile.addEventListener('click', () => {
-        activeArtworkItems = category.gallery;
-        activeArtworkIndex = index;
-        showArtworkProject(index);
+        if (item.magazine) {
+          magazineViewer.open();
+          return;
+        }
+        activeArtworkItems = category.gallery.filter((entry) => !entry.magazine);
+        activeArtworkIndex = activeArtworkItems.indexOf(item);
+        showArtworkProject(activeArtworkIndex);
       });
       return tile;
     })
@@ -2567,6 +2644,8 @@ const halftoneCanvas = document.getElementById('about-halftone');
 const halftoneCtx = halftoneCanvas?.getContext('2d');
 const contactHalftoneCanvas = document.getElementById('contact-halftone');
 const contactHalftoneCtx = contactHalftoneCanvas?.getContext('2d');
+const controlsHalftoneCanvas = document.getElementById('controls-halftone');
+const controlsHalftoneCtx = controlsHalftoneCanvas?.getContext('2d');
 const introHalftoneCanvas = document.getElementById('intro-halftone');
 const introHalftoneCtx = introHalftoneCanvas?.getContext('2d');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -2606,6 +2685,9 @@ function drawHalftone(time) {
   }
   if (contactHalftoneCtx && document.getElementById('contact-overlay').classList.contains('is-open')) {
     drawHalftonePattern(contactHalftoneCanvas, contactHalftoneCtx, time);
+  }
+  if (controlsHalftoneCtx && controlsHelpDialog.open) {
+    drawHalftonePattern(controlsHalftoneCanvas, controlsHalftoneCtx, reducedMotion.matches ? 0 : time);
   }
   if (introHalftoneCtx && introGuide && !introGuide.hidden) {
     drawHalftonePattern(introHalftoneCanvas, introHalftoneCtx, reducedMotion.matches ? 0 : time, 0.6);
@@ -2718,13 +2800,77 @@ artworkViewer?.addEventListener('animationend', (event) => {
 artworkViewer?.addEventListener('close', () => {
   if (!artworkViewer.classList.contains('is-project')) clearRoomArtworkBlur();
   clearArtworkViewerImage();
+  updateControlsHelpVisibility();
 });
 
 // =====================================
 // LOAD ROOM
 // =====================================
+function addMagazineToTable(room) {
+  const table = room.getObjectByName('table001');
+  if (!table) {
+    console.error('Cannot place magazine: room table was not found.');
+    return;
+  }
+  room.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(table);
+  const size = bounds.getSize(new THREE.Vector3());
+  const width = size.x * 0.25;
+  const length = width * 841.89 / 595.276;
+  const thickness = width * 0.05;
+  const rotation = 0.22;
+  const position = new THREE.Vector3(
+    bounds.max.x - width * 1.25,
+    bounds.max.y + thickness / 2 + 0.04,
+    (bounds.min.z + bounds.max.z) / 2
+  );
+  // The cover lighting is baked for this position and rotation on the table.
+  const cover = new THREE.TextureLoader().load(
+    './assets/magazine/page-01-room.webp',
+    undefined,
+    undefined,
+    (error) => console.error('Magazine cover texture failed to load:', error)
+  );
+  cover.colorSpace = THREE.SRGBColorSpace;
+  const edges = new THREE.MeshBasicMaterial({ color: 0x392054 });
+  const coverMaterial = new THREE.MeshBasicMaterial({ map: cover });
+  const magazine = new THREE.Mesh(
+    new THREE.BoxGeometry(width, thickness, length),
+    [edges, edges, coverMaterial, edges, edges, edges]
+  );
+  magazine.name = 'magazine';
+  magazine.position.copy(room.worldToLocal(position.clone()));
+  magazine.rotation.y = rotation;
+
+  const shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = 128;
+  shadowCanvas.height = 192;
+  const shadowContext = shadowCanvas.getContext('2d');
+  shadowContext.fillStyle = 'rgba(11, 5, 67, 0.96)';
+  shadowContext.shadowColor = 'rgba(11, 5, 67, 0.85)';
+  shadowContext.shadowBlur = 2;
+  shadowContext.fillRect(8, 8, 112, 176);
+  const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+  shadowTexture.colorSpace = THREE.SRGBColorSpace;
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 128 / 112, length * 192 / 176),
+    new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false })
+  );
+  shadow.name = 'magazine-shadow';
+  shadow.rotation.x = -Math.PI / 2;
+  const shadowPivot = new THREE.Group();
+  shadowPivot.position.copy(room.worldToLocal(new THREE.Vector3(
+    position.x + width * 0.03,
+    bounds.max.y + 0.01,
+    position.z + length * 0.025
+  )));
+  shadowPivot.rotation.y = rotation;
+  shadowPivot.add(shadow);
+  room.add(shadowPivot, magazine);
+}
+
 loader.load(
-  './models/roisin_website_room_07_baked.glb',
+  './models/roisin_website_room_07_web.glb',
 
   (gltf) => {
     const room = gltf.scene;
@@ -2738,6 +2884,7 @@ loader.load(
 
     configureRoomMaterials(room, true);
     scene.add(room);
+    addMagazineToTable(room);
     initializeFloorArtwork(room);
     captureRoomWarmMaterials(room);
     
@@ -3681,13 +3828,27 @@ function animate() {
   }
 
   const roomArtworkOpen = artworkViewer?.open && !artworkViewer.classList.contains('is-project');
-  const liquifyTarget = Math.max(aboutLiquifyTarget, roomArtworkOpen || previewGateActive ? 1 : 0);
+  const controlsHelpActive = controlsHelpDialog.open && !controlsHelpDialog.classList.contains('is-closing');
+  const introFocusActive = introState === 'zooming-in' || introState === 'speaking' ||
+    introState === 'finishing-line' || introState === 'waiting-for-click';
+  introFocusAmount = THREE.MathUtils.damp(introFocusAmount, introFocusActive ? 1 : 0, 3, delta);
+  if (characterPinkLight) {
+    characterPinkLight.intensity = roomLightingScale * roomLightingScale * 0.16 * (1 + 0.3 * introFocusAmount);
+  }
+  introBokehPass.enabled = introFocusAmount > 0.003;
+  if (introBokehPass.enabled) {
+    camera.updateMatrixWorld();
+    introFocusViewPosition.copy(introCameraTarget).applyMatrix4(camera.matrixWorldInverse);
+    introBokehPass.uniforms.focus.value = Math.max(0, -introFocusViewPosition.z + roomLightingScale * 0.05);
+    introBokehPass.uniforms.maxblur.value = 0.006 * introFocusAmount;
+  }
+  const liquifyTarget = Math.max(aboutLiquifyTarget, roomArtworkOpen || previewGateActive || controlsHelpActive || magazineDialog.open ? 1 : 0);
   const characterAboutActive = characterAboutView && !characterAboutTransition?.returning;
-  const warpTarget = Math.max(aboutLiquifyTarget * (characterAboutActive ? 0.5 : 1), roomArtworkOpen ? 0.2 : 0, previewGateActive ? 1 : 0);
+  const warpTarget = Math.max(aboutLiquifyTarget * (characterAboutActive ? 0.5 : 1), roomArtworkOpen || magazineDialog.open ? 0.2 : 0, previewGateActive || controlsHelpActive ? 1 : 0);
   aboutLiquify = THREE.MathUtils.damp(aboutLiquify, liquifyTarget, 1.4, delta);
   liquifyWarp = THREE.MathUtils.damp(liquifyWarp, warpTarget, 1.4, delta);
   liquifyWarpScale = THREE.MathUtils.damp(
-    liquifyWarpScale, characterAboutActive ? 0.6 : 1, 1.4, delta
+    liquifyWarpScale, characterAboutActive && !controlsHelpDialog.open ? 0.6 : 1, 1.4, delta
   );
   liquifyPass.enabled = aboutLiquify > 0.003;
   liquifyPass.uniforms.uAmount.value = aboutLiquify;

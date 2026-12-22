@@ -60,8 +60,8 @@ export function createRoomBackground(canvas, pointerTarget) {
             const px = particle.x - x;
             const py = particle.y - y;
             const separation = Math.hypot(px, py);
-            if (separation >= 120 || separation < 0.01) continue;
-            const force = (1 - separation / 120) * Math.min(distance, 80) * 0.45;
+            if (separation >= 84 || separation < 0.01) continue;
+            const force = (1 - separation / 84) * Math.min(distance, 80) * 0.65;
             particle.vx += (px / separation + dx / distance) * force;
             particle.vy += (py / separation + dy / distance) * force;
           }
@@ -79,7 +79,7 @@ export function createRoomBackground(canvas, pointerTarget) {
       if (!reducedMotion.matches) {
         particle.x = ((particle.x + (particle.driftX + particle.vx) * dt) % width + width) % width;
         particle.y = ((particle.y + (particle.driftY + particle.vy) * dt) % height + height) % height;
-        const damping = Math.exp(-1.3 * dt);
+        const damping = Math.exp(-1.8 * dt);
         particle.vx *= damping;
         particle.vy *= damping;
       }

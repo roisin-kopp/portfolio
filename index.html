@@ -115,12 +115,13 @@
             width: min(100%, 520px);
             color: var(--room-purple);
             font: 300 18px/1.5 "Satoshi", sans-serif;
+            transform: scale(1.05);
         }
 
         .preview-title {
             margin: 0;
             color: var(--room-pink);
-            font: 900 clamp(48px, 10vw, 96px)/0.95 "Satoshi", sans-serif;
+            font: 900 clamp(32px, 8vw, 68px)/0.95 "Satoshi", sans-serif;
             text-transform: uppercase;
             text-shadow: 0 0 28px rgba(255, 71, 200, 0.4);
         }
@@ -141,7 +142,7 @@
             border: 1px solid var(--room-purple);
             border-radius: 8px;
             padding: 7px 14px;
-            transition: color 200ms ease, background 200ms ease, border-color 200ms ease;
+            transition: color 200ms ease, background 200ms ease, border-color 200ms ease, transform 200ms ease;
         }
 
         .language-choice label:has(input:checked) {
@@ -160,29 +161,20 @@
             opacity: 0;
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            .language-choice label { transition: none; }
-        }
-
         .preview-form {
             display: grid;
-            gap: 12px;
+            gap: 24px;
             width: min(100%, 360px);
             margin: 0 auto;
             text-align: left;
         }
 
-        #preview-password-label {
-            font-size: 14px;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-        }
-
-        #preview-password,
         .preview-form button {
+            position: relative;
+            top: -4px;
             box-sizing: border-box;
             width: 100%;
-            padding: 12px 16px;
+            padding: 12px 40px;
             border: 1px solid var(--room-purple);
             border-radius: 8px;
             color: var(--room-purple);
@@ -195,7 +187,13 @@
             color: var(--room-pink);
             cursor: pointer;
             text-transform: uppercase;
-            transition: background 140ms ease, color 140ms ease;
+            transition: background 140ms ease, color 140ms ease, transform 200ms ease;
+        }
+
+        .preview-form button::after {
+            content: "\2192";
+            position: absolute;
+            right: 16px;
         }
 
         .preview-form button:hover {
@@ -203,16 +201,19 @@
             background: var(--room-pink);
         }
 
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            .preview-form button:hover,
+            .language-choice label:hover { transform: scale(1.05); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .preview-form button,
+            .language-choice label { transition: none; }
+        }
+
         .preview-form :focus-visible {
             outline: 2px solid var(--room-pink);
             outline-offset: 4px;
-        }
-
-        .preview-error {
-            min-height: 1.5em;
-            margin: 0;
-            color: var(--room-pink);
-            font-size: 15px;
         }
 
         .intro-guide {
@@ -310,9 +311,21 @@
             50% { transform: translateX(0); }
         }
 
-        .intro-skip {
+        .intro-topline {
             grid-column: 1 / -1;
-            justify-self: start;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .intro-name {
+            color: var(--room-pink);
+            font: 900 18px/1.2 "Satoshi", sans-serif;
+            letter-spacing: 0.08em;
+        }
+
+        .intro-skip {
             padding: 4px 0;
             border: 0;
             color: var(--room-purple);
@@ -326,7 +339,244 @@
         .intro-skip:hover { opacity: 0.75; }
         .intro-skip:focus-visible { outline: 2px solid var(--room-pink); outline-offset: 4px; }
 
+        .controls-help-toggle {
+            position: fixed;
+            z-index: 18;
+            right: max(24px, env(safe-area-inset-right));
+            bottom: max(24px, env(safe-area-inset-bottom));
+            width: 60px;
+            height: 68px;
+            padding: 0;
+            border: 0;
+            color: var(--room-purple);
+            background: transparent;
+            font: 900 60px/1 "Satoshi", sans-serif;
+            text-shadow: 0 0 14px rgba(255, 71, 200, 0.55);
+            cursor: pointer;
+            opacity: 0;
+            translate: 0 40px;
+            transition: color 180ms ease, text-shadow 180ms ease, transform 180ms ease, opacity 700ms ease, translate 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .controls-help-toggle[hidden] { display: none; }
+        .controls-help-toggle.is-visible { opacity: 1; translate: 0 0; }
+        .controls-help-toggle.is-visible.is-suppressed {
+            translate: calc(100% + max(24px, env(safe-area-inset-right))) 0;
+            pointer-events: none;
+        }
+
+        .controls-help-toggle:hover,
+        .controls-help-toggle:focus-visible {
+            color: var(--room-pink);
+            text-shadow: 0 0 22px rgba(255, 71, 200, 0.8);
+        }
+
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            .controls-help-toggle:hover { transform: scale(1.1) rotate(10deg); }
+        }
+
+        .controls-help-toggle:focus-visible,
+        .controls-help-close:focus-visible {
+            outline: 2px solid var(--room-pink);
+            outline-offset: 4px;
+        }
+
+        .controls-help {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            max-width: none;
+            height: 100dvh;
+            max-height: none;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 80px 6vw;
+            overflow-y: auto;
+            border: 0;
+            color: var(--room-purple);
+            text-shadow: 0 0 16px rgba(255, 71, 200, 0.4);
+            background: transparent;
+            font: 300 18px/1.5 "Satoshi", sans-serif;
+        }
+
+        .controls-help[open] { display: flex; }
+
+        .controls-help::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, rgba(42, 25, 75, 0.35), rgba(16, 7, 19, 0.75));
+            opacity: 0;
+            transition: opacity 500ms ease;
+        }
+
+        .controls-help-content {
+            position: relative;
+            width: min(100%, 1400px);
+            margin: auto;
+            transition: opacity 500ms ease;
+        }
+
+        .controls-help::backdrop {
+            background: rgba(16, 7, 25, 0.48);
+            opacity: 0;
+            transition: opacity 500ms ease;
+        }
+
+        .controls-help.is-visible::before,
+        .controls-help.is-visible::backdrop { opacity: 1; }
+
+        .controls-help.is-closing .controls-help-content { opacity: 0; }
+
+        .controls-help h2 {
+            position: relative;
+            margin: 0 0 48px;
+            color: var(--room-pink);
+            font: 900 clamp(36px, 6.3vw, 94px)/0.98 "Satoshi", sans-serif;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .controls-help ul {
+            position: relative;
+            display: grid;
+            width: 100%;
+            gap: 0;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .controls-help li {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 220px;
+            align-items: center;
+            gap: 24px;
+            min-height: 84px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(199, 155, 255, 0.3);
+        }
+
+        .controls-help h3 {
+            margin: 0 0 10px;
+            color: var(--room-pink);
+            font: 900 clamp(14px, 1.3vw, 18px)/1.2 "Satoshi", sans-serif;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .controls-help p {
+            margin: 0;
+            font: 300 clamp(17px, 1.8vw, 24px)/1.45 "Satoshi", sans-serif;
+        }
+
+        .controls-symbols {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .controls-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--room-purple);
+        }
+
+        .controls-icon {
+            width: 70px;
+            height: 80px;
+            flex: none;
+            overflow: visible;
+            filter: drop-shadow(0 0 8px rgba(255, 71, 200, 0.35));
+        }
+
+        .controls-icon-drag { animation: controls-drag 1s ease-in-out infinite alternate; }
+        .controls-icon-drag-reverse { animation-direction: alternate-reverse; }
+        .controls-icon-zoom { animation: controls-zoom 0.8s ease-in-out infinite alternate; }
+        .controls-icon-click { animation: controls-click 0.8s ease-in-out infinite; }
+
+        .controls-plus {
+            color: var(--room-pink);
+            font: 300 28px/1 "Satoshi", sans-serif;
+        }
+
+        .controls-key {
+            padding: 8px 10px;
+            border: 1px solid var(--room-purple);
+            border-radius: 8px;
+            color: var(--room-purple);
+            font: 900 13px/1 "Satoshi", sans-serif;
+            letter-spacing: 0.05em;
+        }
+
+        @keyframes controls-drag {
+            from { transform: translateX(calc(-1 * var(--controls-drag-distance, 8px))); }
+            to { transform: translateX(var(--controls-drag-distance, 8px)); }
+        }
+
+        @keyframes controls-zoom {
+            from { transform: translateY(-6px); }
+            to { transform: translateY(6px); }
+        }
+
+        @keyframes controls-click {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(0.9); }
+        }
+
+        @keyframes controls-enter {
+            from { opacity: 0; transform: translateX(-60px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .controls-help[open] h2,
+        .controls-help[open] li {
+            animation: controls-enter 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+        }
+
+        .controls-help-close {
+            position: fixed;
+            z-index: 1;
+            top: 24px;
+            right: 32px;
+            padding: 4px;
+            border: 0;
+            color: var(--room-purple);
+            background: transparent;
+            font: 900 48px/1 "Satoshi", sans-serif;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 500ms ease;
+        }
+
+        .controls-help.is-visible .controls-help-close { opacity: 1; }
+        .controls-help-close:hover { color: var(--room-pink); }
+
+        @media (max-width: 560px) {
+            .controls-help { padding: 90px 24px 48px; }
+            .controls-help h2 { margin-bottom: 24px; }
+            .controls-help li { grid-template-columns: minmax(0, 1fr) 105px; gap: 12px; }
+            .controls-visual { gap: 4px; }
+            .controls-icon { width: 38px; height: 52px; }
+            .controls-icon-drag { --controls-drag-distance: 3px; }
+            .controls-plus { font-size: 20px; }
+            .controls-key { padding: 6px 5px; font-size: 10px; }
+            .controls-help-close { top: 18px; right: 20px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
+            .controls-help-toggle { transition: none; }
+            .controls-help::before,
+            .controls-help::backdrop,
+            .controls-help-content,
+            .controls-help-close { transition: none; }
+            .controls-help[open] h2,
+            .controls-help[open] li,
+            .controls-icon { animation: none; }
             .intro-guide:has(.intro-continue:not([hidden])) .intro-arrow,
             .intro-guide:has(.intro-continue:not([hidden])) .intro-arrow span {
                 animation: none;
@@ -367,6 +617,20 @@
             transform: translateY(0);
         }
 
+        body:has(.controls-help[open]) .site-header.is-visible {
+            pointer-events: none;
+        }
+
+        body:has(.controls-help[open]) .site-header.is-visible .site-header-name {
+            visibility: hidden;
+        }
+
+        body:has(.controls-help[open]) .site-header-links {
+            opacity: 0;
+            transform: translateY(-100%);
+            pointer-events: none;
+        }
+
         .site-header-name {
             margin: 0;
             font: 900 36px/1 "Satoshi", sans-serif;
@@ -377,6 +641,12 @@
         .site-header-links {
             display: flex;
             gap: 32px;
+            transition: opacity 320ms ease, transform 320ms ease;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .site-header,
+            .site-header-links { transition: none; }
         }
 
         body:has(.artwork-viewer[open]) .site-header {
@@ -408,6 +678,15 @@
 
         .site-header-name {
             cursor: pointer;
+        }
+
+        .controls-help-logo {
+            position: fixed;
+            z-index: 1;
+            top: 16px;
+            left: 32px;
+            pointer-events: none;
+            text-shadow: 0 0 14px rgba(255, 71, 200, 0.55);
         }
 
         .about-overlay,
@@ -528,11 +807,11 @@
         }
 
         .about-overlay {
+            align-content: safe center;
             gap: 56px;
         }
 
         .about-overlay.is-character-view {
-            align-content: safe center;
             gap: 28px;
         }
 
@@ -731,8 +1010,14 @@
         }
 
         .about-overlay.is-open .about-halftone,
+        .controls-help[open] .about-halftone,
         .contact-overlay.is-open .contact-halftone {
             opacity: 1;
+        }
+
+        .controls-help.is-closing .about-halftone {
+            opacity: 0;
+            transition: opacity 500ms ease;
         }
 
         @media (max-width: 900px) {
@@ -932,6 +1217,257 @@
 
         .portfolio-overlay.is-reentering .portfolio-title { transform: translateX(-120px); }
         .portfolio-overlay.is-reentering .portfolio-card { translate: 80px 0; }
+
+        .magazine-viewer {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            max-width: none;
+            max-height: none;
+            box-sizing: border-box;
+            padding: 38px 24px 24px;
+            border: 0;
+            color: var(--room-purple);
+            background: radial-gradient(ellipse at center, rgba(42, 25, 75, 0.88), rgba(16, 7, 19, 0.97));
+            font-family: "Satoshi", sans-serif;
+            overflow: auto;
+        }
+
+        .magazine-viewer[open] {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: safe center;
+            gap: 14px;
+        }
+
+        .magazine-viewer::backdrop {
+            background: rgba(5, 2, 20, 0.55);
+        }
+
+        .magazine-viewer h2 {
+            margin: 0;
+            color: var(--room-pink);
+            font: 900 clamp(24px, 3vw, 42px)/1 "Satoshi", sans-serif;
+            text-transform: uppercase;
+        }
+
+        .magazine-close {
+            position: fixed;
+            top: 20px;
+            right: 28px;
+            padding: 4px;
+            border: 0;
+            color: var(--room-purple);
+            background: transparent;
+            font: 900 48px/1 "Satoshi", sans-serif;
+            cursor: pointer;
+        }
+
+        .magazine-close:hover,
+        .magazine-controls button:hover,
+        .magazine-download:hover { color: var(--room-pink); }
+
+        .magazine-close:focus-visible,
+        .magazine-controls button:focus-visible,
+        .magazine-zoom:focus-visible,
+        .magazine-book-viewport:focus-visible,
+        .magazine-download:focus-visible {
+            outline: 2px solid var(--room-pink);
+            outline-offset: 4px;
+        }
+
+        .magazine-book-viewport {
+            width: 100%;
+            max-height: calc(100dvh - 200px);
+            box-sizing: border-box;
+            padding: 48px 0;
+            overflow: auto;
+        }
+
+        .magazine-viewer.is-room-opening .magazine-book-viewport {
+            animation: artwork-pop-in 380ms cubic-bezier(0.18, 0.9, 0.3, 1.15) both;
+        }
+
+        .magazine-book {
+            position: relative;
+            display: flex;
+            width: min(calc(100vw - 160px), 1020px, (100dvh - 296px) * 1.414);
+            flex: none;
+            aspect-ratio: 1.414;
+            margin: 0 auto;
+            perspective: 6000px;
+            filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.4));
+            transition: transform 700ms cubic-bezier(0.45, 0, 0.25, 1);
+        }
+
+        @media (min-width: 641px) {
+            .magazine-book.is-cover:not(.is-zoomed) { transform: translateX(-25%); }
+            .magazine-book.is-back-cover:not(.is-zoomed) { transform: translateX(25%); }
+            .magazine-book:not(.is-cover):not(.is-back-cover)::after {
+                position: absolute;
+                z-index: 2;
+                inset: 0 auto 0 50%;
+                width: 3px;
+                content: "";
+                pointer-events: none;
+                background: linear-gradient(to right, transparent, rgba(10, 4, 16, 0.7), transparent);
+                transform: translateX(-50%);
+            }
+        }
+
+        .magazine-book.is-zoomed {
+            width: calc(min(calc(100vw - 160px), 1020px, (100dvh - 296px) * 1.414) * 1.8);
+        }
+
+        .magazine-page,
+        .magazine-turn {
+            position: relative;
+            width: 50%;
+            height: 100%;
+        }
+
+        .magazine-page img,
+        .magazine-turn-face img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+        }
+
+        .magazine-page.is-empty img,
+        .magazine-turn-face.is-empty img { visibility: hidden; }
+
+        .magazine-page:not(.is-empty)::after {
+            position: absolute;
+            inset: 0;
+            content: "";
+            pointer-events: none;
+        }
+
+        .magazine-page-left:not(.is-empty)::after { background: linear-gradient(to left, rgba(0, 0, 0, 0.22), transparent 9%); }
+        .magazine-page-right:not(.is-empty)::after { background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent 9%); }
+
+        .magazine-turn {
+            position: absolute;
+            top: 0;
+            z-index: 1;
+            transform-style: preserve-3d;
+        }
+
+        .magazine-turn-next { left: 50%; transform-origin: left center; }
+        .magazine-turn-previous { left: 0; transform-origin: right center; }
+
+        .magazine-turn-segment {
+            position: absolute;
+            width: calc(100% / var(--turn-strips));
+            height: 100%;
+            transform-style: preserve-3d;
+        }
+
+        .magazine-turn-next > .magazine-turn-segment { left: 0; }
+        .magazine-turn-next .magazine-turn-segment .magazine-turn-segment {
+            left: 100%;
+            width: 100%;
+            transform-origin: left center;
+        }
+
+        .magazine-turn-previous > .magazine-turn-segment { right: 0; }
+        .magazine-turn-previous .magazine-turn-segment .magazine-turn-segment {
+            right: 100%;
+            width: 100%;
+            transform-origin: right center;
+        }
+
+        .magazine-turn-face {
+            position: absolute;
+            inset: 0 auto 0 -0.5px;
+            width: calc(100% + 1px);
+            backface-visibility: hidden;
+            overflow: hidden;
+        }
+
+        .magazine-turn-face img {
+            position: absolute;
+            left: calc(0.5px - var(--image-strip) * (100% - 1px));
+            width: calc((100% - 1px) * var(--turn-strips));
+            max-width: none;
+        }
+
+        .magazine-turn-face::after {
+            position: absolute;
+            inset: 0;
+            content: "";
+            pointer-events: none;
+            background-size: calc((100% - 1px) * var(--turn-strips)) 100%;
+            background-position: var(--shadow-position) 0;
+        }
+        .magazine-turn-face.gutter-left::after { background-image: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent 9%); }
+        .magazine-turn-face.gutter-right::after { background-image: linear-gradient(to left, rgba(0, 0, 0, 0.22), transparent 9%); }
+        .magazine-turn-back { transform: rotateY(180deg); }
+        .magazine-turn-face.is-empty { visibility: hidden; }
+
+        .magazine-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+        }
+
+        .magazine-controls button {
+            color: var(--room-pink);
+        }
+
+        .magazine-controls button:hover:not(:disabled):not([aria-disabled="true"]) { color: #ffc4ed; }
+        .magazine-controls button:disabled,
+        .magazine-controls button[aria-disabled="true"] { color: var(--room-pink); opacity: 0.3; cursor: default; }
+        .magazine-count { min-width: 115px; text-align: center; }
+        .magazine-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; }
+        .magazine-download,
+        .magazine-zoom {
+            padding: 0;
+            border: 0;
+            color: inherit;
+            background: transparent;
+            font: 300 16px/1.4 "Satoshi", sans-serif;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            cursor: pointer;
+        }
+        .magazine-zoom:hover { color: var(--room-pink); }
+        .magazine-status {
+            position: fixed;
+            top: max(8px, env(safe-area-inset-top));
+            left: 50%;
+            z-index: 2;
+            width: max-content;
+            max-width: calc(100% - 32px);
+            margin: 0;
+            color: #fff;
+            text-align: center;
+            transform: translateX(-50%);
+        }
+        .magazine-status:empty { display: none; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .magazine-viewer.is-room-opening .magazine-book-viewport { animation: none; }
+            .magazine-book { transition: none; }
+        }
+
+        @media (max-width: 640px) {
+            .magazine-viewer { padding: 76px 16px 24px; }
+            .magazine-close { top: 14px; right: 18px; }
+            .magazine-book-viewport { max-height: calc(100dvh - 240px); }
+            .magazine-book { width: min(calc(100vw - 112px), 460px, (100dvh - 336px) * 0.707); aspect-ratio: 0.707; }
+            .magazine-book.is-zoomed { width: calc(min(calc(100vw - 112px), 460px, (100dvh - 336px) * 0.707) * 1.8); }
+            .magazine-controls button { width: 56px; height: 80px; font-size: 64px; }
+            .magazine-page-left { display: none; }
+            .magazine-page-right,
+            .magazine-turn { width: 100%; }
+            .magazine-turn-next,
+            .magazine-turn-previous { left: 0; }
+        }
 
         .artwork-viewer {
             width: min(92vw, 1100px);
@@ -1355,6 +1891,10 @@
                 font-size: 20px;
             }
 
+            .intro-name {
+                font-size: 16px;
+            }
+
             .intro-skip {
                 font-size: 13px;
             }
@@ -1365,6 +1905,11 @@
 
             .site-header-name {
                 font-size: 24px;
+            }
+
+            .controls-help-logo {
+                top: 12px;
+                left: 16px;
             }
 
             .site-header-links {
@@ -1431,23 +1976,23 @@
     </main>
     <section id="preview-gate" class="preview-gate" aria-labelledby="preview-title" hidden>
         <div class="preview-content">
-            <h1 id="preview-title" class="preview-title"><span id="preview-coming-soon">Coming<br>soon!</span><span id="preview-welcome" hidden data-de="Willkommen!" data-en="Welcome!">Willkommen!</span></h1>
-            <p class="preview-description"><span id="preview-teaser" data-de="Meine Welt öffnet bald ihre Türen." data-en="My world will open its doors soon.">Meine Welt öffnet bald ihre Türen.</span><br><span id="preview-password-description" data-de="Mit dem Passwort kannst du schon mal reinschauen." data-en="With the password, you can have a look inside already.">Mit dem Passwort kannst du schon mal reinschauen.</span></p>
+            <h1 id="preview-title" class="preview-title" data-de="Willkommen in meiner Welt!" data-en="Welcome to my world!">Willkommen in meiner Welt!</h1>
+            <p class="preview-description" data-de="Ein interaktiver Einblick in meine Ideen, Interessen und kreativen Arbeiten." data-en="An interactive look at my ideas, interests and creative work.">Ein interaktiver Einblick in meine Ideen, Interessen und kreativen Arbeiten.</p>
             <form id="preview-form" class="preview-form">
-                <label id="preview-password-label" for="preview-password" data-de="Passwort" data-en="Password">Passwort</label>
-                <input id="preview-password" type="password" autocomplete="current-password" required>
-                <button type="submit" data-de="Reinschauen →" data-en="Enter →">Reinschauen &rarr;</button>
+                <button type="submit" data-de="Reinschauen" data-en="Take a look">Reinschauen</button>
                 <fieldset class="language-choice" aria-label="Sprache wählen" data-de-label="Sprache wählen" data-en-label="Choose your language">
                     <label><input type="radio" name="language" value="de" checked> Deutsch</label>
                     <label><input type="radio" name="language" value="en"> English</label>
                 </fieldset>
-                <p id="preview-error" class="preview-error" role="status" aria-live="polite"></p>
             </form>
         </div>
     </section>
     <aside id="intro-guide" class="intro-guide" aria-live="polite" hidden>
         <canvas id="intro-halftone" class="intro-halftone" aria-hidden="true"></canvas>
-        <button id="intro-skip" class="intro-skip" type="button" data-de="Intro überspringen" data-en="Skip intro">Intro überspringen</button>
+        <div class="intro-topline">
+            <span class="intro-name">ROISIN</span>
+            <button id="intro-skip" class="intro-skip" type="button" data-de="Intro überspringen" data-en="Skip intro">Intro überspringen</button>
+        </div>
         <div class="intro-copy">
             <p id="intro-caption-measure" class="intro-caption intro-caption-measure" aria-hidden="true"></p>
             <p id="intro-caption" class="intro-caption"></p>
@@ -1455,6 +2000,66 @@
         </div>
         <span class="intro-arrow" aria-hidden="true"><span>&#9654;</span></span>
     </aside>
+    <button id="controls-help-toggle" class="controls-help-toggle" type="button" aria-label="Steuerung öffnen" data-de-label="Steuerung öffnen" data-en-label="Open controls" aria-haspopup="dialog" aria-controls="controls-help" aria-expanded="false" hidden>?</button>
+    <dialog id="controls-help" class="controls-help" aria-labelledby="controls-help-title">
+        <canvas id="controls-halftone" class="about-halftone" aria-hidden="true"></canvas>
+        <span class="site-header-name controls-help-logo" aria-hidden="true">Roisin Kopp</span>
+        <svg class="controls-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <symbol id="controls-mouse" viewBox="0 0 64 72">
+                <rect x="14" y="5" width="36" height="58" rx="18" fill="#28123a" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M32 6v20M15 29h34" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                <rect x="20" y="15" width="6" height="9" rx="3" fill="#ff47c8"/>
+                <rect x="30" y="16" width="4" height="10" rx="2" fill="currentColor"/>
+            </symbol>
+            <symbol id="controls-scroll-mouse" viewBox="0 0 64 72">
+                <rect x="14" y="5" width="36" height="58" rx="18" fill="#28123a" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M32 6v20M15 29h34" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                <rect x="29" y="14" width="6" height="13" rx="3" fill="#ff47c8"/>
+                <path d="m5 25 4-4 4 4M9 21v19m-4-4 4 4 4-4" fill="none" stroke="#ff47c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+            </symbol>
+            <symbol id="controls-pointer" viewBox="0 0 64 72">
+                <path d="M18 10v43l11-10 8 17 7-4-8-16 15-2z" fill="#28123a" stroke="currentColor" stroke-linejoin="round" stroke-width="2.5"/>
+                <path d="M16 3V0M7 8 3 5M6 17H2M26 7l3-4" fill="none" stroke="#ff47c8" stroke-linecap="round" stroke-width="3"/>
+            </symbol>
+        </svg>
+        <button id="controls-help-close" class="controls-help-close" type="button" aria-label="Steuerung schliessen" data-de-label="Steuerung schliessen" data-en-label="Close controls" autofocus>&times;</button>
+        <div class="controls-help-content">
+            <h2 id="controls-help-title" data-de="Steuerung" data-en="Controls">Steuerung</h2>
+            <ul>
+                <li>
+                    <div>
+                        <h3 data-de="01 — Umsehen" data-en="01 — Look around">01 — Umsehen</h3>
+                        <p data-de="Klicken und ziehen oder mit einem Finger ziehen." data-en="Click and drag, or drag with one finger.">Klicken und ziehen oder mit einem Finger ziehen.</p>
+                    </div>
+                    <div class="controls-visual" aria-hidden="true"><svg class="controls-icon controls-icon-drag" viewBox="0 0 64 72"><use href="#controls-mouse"/></svg></div>
+                </li>
+                <li>
+                    <div>
+                        <h3 data-de="02 — Verschieben" data-en="02 — Move the room">02 — Verschieben</h3>
+                        <p data-de="Umschalttaste (Shift) gedrückt halten und ziehen oder auf dem Touchscreen mit zwei Fingern ziehen." data-en="Hold Shift and drag, or drag with two fingers on a touchscreen.">Umschalttaste (Shift) gedrückt halten und ziehen oder auf dem Touchscreen mit zwei Fingern ziehen.</p>
+                    </div>
+                    <div class="controls-visual" aria-hidden="true">
+                        <svg class="controls-icon controls-icon-drag controls-icon-drag-reverse" viewBox="0 0 64 72"><use href="#controls-mouse"/></svg>
+                        <span class="controls-plus">+</span><span class="controls-key">SHIFT</span>
+                    </div>
+                </li>
+                <li>
+                    <div>
+                        <h3 data-de="03 — Zoomen" data-en="03 — Zoom">03 — Zoomen</h3>
+                        <p data-de="Das Mausrad verwenden oder mit zwei Fingern zoomen." data-en="Use the mouse wheel or pinch with two fingers.">Das Mausrad verwenden oder mit zwei Fingern zoomen.</p>
+                    </div>
+                    <div class="controls-visual" aria-hidden="true"><svg class="controls-icon controls-icon-zoom" viewBox="0 0 64 72"><use href="#controls-scroll-mouse"/></svg></div>
+                </li>
+                <li>
+                    <div>
+                        <h3 data-de="04 — Entdecken" data-en="04 — Explore">04 — Entdecken</h3>
+                        <p data-de="Klicke auf Zeichnungen, Poster und die Figur." data-en="Click drawings, posters and the character.">Klicke auf Zeichnungen, Poster und die Figur.</p>
+                    </div>
+                    <div class="controls-visual" aria-hidden="true"><svg class="controls-icon controls-icon-click" viewBox="0 0 64 72"><use href="#controls-pointer"/></svg></div>
+                </li>
+            </ul>
+        </div>
+    </dialog>
     <header id="site-header" class="site-header" hidden>
         <h2 id="site-header-name" class="site-header-name">Roisin Kopp</h2>
         <nav class="site-header-links" aria-label="Hauptnavigation" data-de-label="Hauptnavigation" data-en-label="Main navigation">
@@ -1470,8 +2075,8 @@
         <div class="about-columns">
             <div class="about-slide-left about-block" style="--i: 1">
                 <h2 data-de="01 — Über mich" data-en="01 — About me">01 — Über mich</h2>
-                <p data-de="Ich bin eine kreative und neugierige Person mit einer grossen Leidenschaft für Gestaltung, Design und visuelle Ideen." data-en="I'm a creative and curious person with a great passion for design and visual ideas.">Ich bin eine kreative und neugierige Person mit einer grossen Leidenschaft für Gestaltung, Design und visuelle Ideen.</p>
-                <p data-de="Mich fasziniert es, wie Farben, Formen und Typografie Geschichten erzählen können." data-en="I'm fascinated by how colours, shapes and typography can tell stories.">Mich fasziniert es, wie Farben, Formen und Typografie Geschichten erzählen können.</p>
+                <p data-de="Ich bin 17 Jahre alt, komme ursprünglich aus Kanada und bin eine kreative, neugierige Person mit einer grossen Leidenschaft für Kunst, Gestaltung und visuelle Ideen. Schon seit meiner Kindheit interessieren mich Zeichnen und Animation. Ich liebe es, eigene Ideen zu entwickeln, mit verschiedenen Techniken zu experimentieren und meine Vorstellungen kreativ umzusetzen." data-en="I'm 17 years old, originally from Canada, and a creative, curious person with a great passion for art, design and visual ideas. I've been interested in drawing and animation since childhood. I love developing my own ideas, experimenting with different techniques and bringing my ideas to life creatively.">Ich bin 17 Jahre alt, komme ursprünglich aus Kanada und bin eine kreative, neugierige Person mit einer grossen Leidenschaft für Kunst, Gestaltung und visuelle Ideen. Schon seit meiner Kindheit interessieren mich Zeichnen und Animation. Ich liebe es, eigene Ideen zu entwickeln, mit verschiedenen Techniken zu experimentieren und meine Vorstellungen kreativ umzusetzen.</p>
+                <p data-de="Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Arts Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen." data-en="I'm currently attending the art and design foundation course at First Floor Arts Academy, where I'm building my creative foundations and discovering new areas of visual design. I want to develop my skills further, gain practical experience and turn my passion into a career by training as a graphic designer or interactive media designer.">Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Arts Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen.</p>
             </div>
             <div class="about-right">
                 <div class="about-slide-right about-block" style="--i: 1">
@@ -1494,7 +2099,7 @@
         </div>
         <div class="about-goal about-slide-left about-block" style="--i: 3">
             <h2 data-de="04 — Was ich erreichen möchte" data-en="04 — What I want to achieve">04 — Was ich erreichen möchte</h2>
-            <p data-de="Ich möchte meine Fähigkeiten weiterentwickeln, Neues lernen und meinen eigenen gestalterischen Stil finden." data-en="I want to develop my skills, learn new things and find my own creative style.">Ich möchte meine Fähigkeiten weiterentwickeln, Neues lernen und meinen eigenen gestalterischen Stil finden.</p>
+            <p data-de="Ich möchte meine gestalterischen Fähigkeiten weiterentwickeln, neue Techniken kennenlernen und meine eigenen Ideen verwirklichen. Dabei möchte ich praktische Erfahrungen sammeln, meinen persönlichen Stil finden und mich sowohl kreativ als auch beruflich weiterentwickeln." data-en="I want to develop my creative skills, learn new techniques and bring my own ideas to life. Along the way, I want to gain practical experience, find my personal style and grow both creatively and professionally.">Ich möchte meine gestalterischen Fähigkeiten weiterentwickeln, neue Techniken kennenlernen und meine eigenen Ideen verwirklichen. Dabei möchte ich praktische Erfahrungen sammeln, meinen persönlichen Stil finden und mich sowohl kreativ als auch beruflich weiterentwickeln.</p>
             <figure class="about-photo" role="img" aria-label="Porträt von Roisin" data-de-label="Porträt von Roisin" data-en-label="Portrait of Roisin">
                 <img src="./assets/roisin_portrait_web.jpg" alt="" width="1800" height="1200" loading="lazy" decoding="async">
             </figure>
@@ -1561,7 +2166,27 @@
             </nav>
         </section>
     </dialog>
+    <dialog id="magazine-viewer" class="magazine-viewer" aria-labelledby="magazine-title">
+        <button class="magazine-close" type="button" aria-label="Magazin schliessen" data-de-label="Magazin schliessen" data-en-label="Close magazine" autofocus>&times;</button>
+        <h2 id="magazine-title" data-de="&quot;YOUR FACE&quot; Magazin" data-en="&quot;YOUR FACE&quot; Magazine">&quot;YOUR FACE&quot; Magazin</h2>
+        <div class="magazine-book-viewport" tabindex="0" aria-label="Magazinseiten scrollen" data-de-label="Magazinseiten scrollen" data-en-label="Scroll magazine pages">
+            <div class="magazine-book" aria-label="Magazin" data-de-label="Magazin" data-en-label="Magazine">
+                <div class="magazine-page magazine-page-left"><img alt=""></div>
+                <div class="magazine-page magazine-page-right"><img alt=""></div>
+            </div>
+        </div>
+        <nav class="magazine-controls" aria-label="Magazinseiten" data-de-label="Magazinseiten" data-en-label="Magazine pages">
+            <button class="artwork-gallery-nav artwork-gallery-previous magazine-previous" type="button" aria-label="Vorherige Seite" data-de-label="Vorherige Seite" data-en-label="Previous page">&lsaquo;</button>
+            <span class="magazine-count" aria-live="polite"></span>
+            <button class="artwork-gallery-nav artwork-gallery-next magazine-next" type="button" aria-label="Nächste Seite" data-de-label="Nächste Seite" data-en-label="Next page">&rsaquo;</button>
+        </nav>
+        <p class="magazine-status" role="status"></p>
+        <div class="magazine-actions">
+            <button class="magazine-zoom" type="button" aria-pressed="false">Vergrössern +</button>
+            <a class="magazine-download" href="./WEB_PORTFOLIO/roisin_magazin_layout_19.pdf" download data-de="Unkomprimiertes PDF herunterladen" data-en="Download uncompressed PDF">Unkomprimiertes PDF herunterladen</a>
+        </div>
+    </dialog>
     <script type="module" src="./startup-lamp.js?v=5"></script>
-    <script type="module" src="./main.js?v=82"></script>
+    <script type="module" src="./main.js?v=116"></script>
 </body>
 </html>
