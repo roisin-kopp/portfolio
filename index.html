@@ -96,6 +96,33 @@
             text-transform: uppercase;
         }
 
+        .room-load-error {
+            position: fixed;
+            z-index: 30;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: #100713;
+            color: var(--room-purple);
+            text-align: center;
+            font: 300 18px/1.5 "Satoshi", sans-serif;
+        }
+
+        .room-load-error[hidden] { display: none; }
+        .room-load-error div { max-width: 520px; }
+        .room-load-error button {
+            margin-top: 16px;
+            padding: 12px 24px;
+            border: 1px solid var(--room-pink);
+            color: #fff;
+            background: transparent;
+            font: inherit;
+            cursor: pointer;
+        }
+        .room-load-error button:hover,
+        .room-load-error button:focus-visible { background: var(--room-pink); }
+
         .preview-gate {
             position: fixed;
             z-index: 19;
@@ -1490,6 +1517,18 @@
             backdrop-filter: none;
         }
 
+        .artwork-viewer.has-photography:not(.is-project)::backdrop {
+            transition: background-color 240ms ease;
+        }
+
+        .artwork-viewer.is-photography-closing {
+            pointer-events: none;
+        }
+
+        .artwork-viewer.is-photography-closing::backdrop {
+            background-color: transparent;
+        }
+
         .artwork-viewer.is-project {
             height: min(90dvh, 1000px);
             overflow: auto;
@@ -1572,6 +1611,10 @@
             color: #d3d5eb;
         }
 
+        .artwork-project-nav[hidden] {
+            display: none;
+        }
+
         .artwork-project-nav button:disabled {
             opacity: 0.4;
             cursor: default;
@@ -1581,6 +1624,16 @@
             max-width: 800px;
             margin: 0 auto;
             font-family: "Satoshi", sans-serif;
+        }
+
+        .artwork-project .portfolio-back {
+            position: sticky;
+            z-index: 2;
+            top: 0;
+            min-height: 44px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: #100713;
         }
 
         .artwork-project[hidden],
@@ -1727,9 +1780,39 @@
             transition: opacity 140ms ease-out;
         }
 
-        .artwork-viewer[open]:not(.is-switching) .artwork-viewer-media img:not([hidden]),
-        .artwork-viewer[open]:not(.is-switching) .artwork-viewer-media canvas:not([hidden]),
-        .artwork-viewer[open]:not(.is-switching) .artwork-viewer-media video:not([hidden]) {
+        .artwork-viewer.has-photography:not(.is-project) {
+            box-sizing: border-box;
+            width: min(96vw, 1280px);
+            max-height: calc(100dvh - 24px);
+            padding-bottom: 72px;
+            font-size: clamp(16px, min(2vw, 2.88dvh), 32px);
+            overflow-y: auto;
+        }
+
+        .artwork-viewer.has-photography:not(.is-project) figure {
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+            align-items: center;
+            justify-items: stretch;
+            gap: clamp(24px, 4vw, 48px);
+            /* Keep the columns proportional when the poster is height-limited. */
+            max-width: max(280px, calc(157dvh - 140px));
+            margin-inline: auto;
+        }
+
+        .artwork-viewer.has-photography:not(.is-project) .artwork-viewer-media img {
+            max-height: max(240px, calc(100dvh - 120px));
+        }
+
+        .artwork-viewer.has-photography:not(.is-project) figcaption {
+            min-width: 0;
+            color: var(--room-purple);
+            text-align: left;
+            text-shadow: 0 0 16px rgba(255, 71, 200, 0.4);
+        }
+
+        .artwork-viewer[open]:not(.is-switching):not(.has-photography) .artwork-viewer-media img:not([hidden]),
+        .artwork-viewer[open]:not(.is-switching):not(.has-photography) .artwork-viewer-media canvas:not([hidden]),
+        .artwork-viewer[open]:not(.is-switching):not(.has-photography) .artwork-viewer-media video:not([hidden]) {
             animation: artwork-pop-in 380ms cubic-bezier(0.18, 0.9, 0.3, 1.15) both;
         }
 
@@ -1826,8 +1909,18 @@
             font-family: "Satoshi", sans-serif;
             font-weight: 900;
             text-transform: uppercase;
+            text-align: center;
             font-size: 30px;
             line-height: 1.15;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-title {
+            padding-bottom: 0.29em;
+            border-bottom: 1px solid rgba(199, 155, 255, 0.3);
+            color: var(--room-pink);
+            text-align: left;
+            font-size: 2.65em;
+            line-height: 0.98;
         }
 
         .artwork-viewer-detail {
@@ -1837,6 +1930,14 @@
             line-height: 1.3;
         }
 
+        .artwork-viewer-detail[hidden] {
+            display: none;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-detail {
+            font-size: 18px;
+        }
+
         .artwork-viewer-count {
             display: block;
             margin-top: 6px;
@@ -1844,8 +1945,192 @@
             font: 300 12px/1.2 "Satoshi", sans-serif;
         }
 
+        .artwork-photography-info {
+            margin: 1.25em 0 0;
+            font: 300 1em/1.45 "Satoshi", sans-serif;
+        }
+
+        .artwork-photography-info[hidden] {
+            display: none;
+        }
+
+        .artwork-photography-info h3,
+        .artwork-photography-heading {
+            margin: 0 0 0.778em;
+            color: var(--room-pink);
+            font: 900 1.125em/1.2 "Satoshi", sans-serif;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .artwork-photography-info p {
+            margin: 0;
+        }
+
+        .artwork-photography-section {
+            margin-top: 1.4em;
+        }
+
+        .artwork-photography-feature {
+            display: grid;
+            grid-template-columns: 6.875em 1px minmax(0, 1fr);
+            align-items: center;
+            gap: 0.85em;
+            width: 100%;
+            padding: 0;
+            border: 0;
+            color: inherit;
+            background: transparent;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: filter 160ms ease, transform 180ms ease;
+        }
+
+        .artwork-photography-feature:hover,
+        .artwork-photography-feature:focus-visible {
+            filter: drop-shadow(0 0 6px rgba(255, 71, 200, 0.45));
+            transform: scale(1.025);
+        }
+
+        .artwork-photography-feature:focus-visible {
+            outline: 2px solid var(--room-pink);
+            outline-offset: 6px;
+        }
+
+        .artwork-photography-feature::before {
+            content: "";
+            grid-area: 1 / 2;
+            width: 1px;
+            height: 7.25em;
+            background: rgba(199, 155, 255, 0.55);
+        }
+
+        .artwork-photography-copy {
+            display: grid;
+            grid-area: 1 / 3;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.375em;
+            min-width: 0;
+        }
+
+        .artwork-photography-icon {
+            display: block;
+            grid-area: 1 / 1;
+            width: 100%;
+            color: var(--room-pink);
+            animation: photography-icon-sway 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes photography-icon-sway {
+            from { transform: rotate(-4deg); }
+            to { transform: rotate(4deg); }
+        }
+
+        .artwork-photography-heading {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .artwork-photography-subtitle {
+            display: block;
+            margin: 0;
+            color: var(--room-pink);
+            font: 700 max(11px, 0.65em)/1.4 "Satoshi", sans-serif;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            overflow-wrap: anywhere;
+        }
+
+        .artwork-photography-action {
+            justify-self: start;
+            color: var(--room-purple);
+            font: 900 0.65em/1.2 "Satoshi", sans-serif;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-pagination {
+            margin: 0;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-pagination .artwork-gallery-nav {
+            position: fixed;
+            top: 50%;
+            width: 72px;
+            height: 96px;
+            color: var(--room-pink);
+            font-size: 72px;
+            transform: translateY(-50%);
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-pagination .artwork-gallery-nav:disabled {
+            opacity: 0.35;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-pagination .artwork-gallery-nav:not(:disabled):hover {
+            color: #ffc4ed;
+        }
+
+        .artwork-viewer.has-photography .artwork-viewer-count {
+            position: fixed;
+            z-index: 1;
+            left: 50%;
+            bottom: max(20px, env(safe-area-inset-bottom));
+            margin: 0;
+            color: var(--room-purple);
+            font-size: 18px;
+            transform: translateX(-50%);
+        }
+
+        .artwork-viewer-pagination > [hidden] {
+            display: none;
+        }
+
+        @media (max-width: 700px) {
+            .artwork-photography-feature::before {
+                height: 100%;
+            }
+
+            .artwork-viewer.has-photography:not(.is-project) figure {
+                grid-template-columns: minmax(0, 1fr);
+                max-width: none;
+            }
+
+            .artwork-viewer.has-photography:not(.is-project) .artwork-viewer-media img {
+                max-height: 70dvh;
+            }
+
+            .artwork-viewer.has-photography .artwork-viewer-pagination .artwork-gallery-nav {
+                width: 48px;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .artwork-photography-feature {
+                grid-template-columns: 5.5em 1px minmax(0, 1fr);
+                gap: 0.7em;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .artwork-photography-feature {
+                transition: none;
+            }
+
+            .artwork-photography-feature:hover,
+            .artwork-photography-feature:focus-visible {
+                transform: none;
+            }
+
+            .artwork-photography-icon {
+                animation: none;
+            }
+        }
+
         .artwork-viewer-close {
             position: fixed;
+            z-index: 2;
             top: 16px;
             right: 18px;
             display: grid;
@@ -1968,6 +2253,13 @@
 
 <body>
     <canvas id="room-background" class="room-background" aria-hidden="true"></canvas>
+    <section id="room-load-error" class="room-load-error" role="alert" hidden>
+        <div>
+            <p>Die 3D-Ansicht konnte nicht geladen werden. Bitte versuche es erneut.</p>
+            <p>The 3D view could not be loaded. Please try again.</p>
+            <button id="room-load-retry" type="button">Erneut versuchen / Retry</button>
+        </div>
+    </section>
     <main id="startup-screen" class="startup-screen" role="status" aria-live="polite">
         <div class="startup-content">
             <canvas id="startup-lamp" class="startup-lamp" aria-hidden="true"></canvas>
@@ -2076,7 +2368,7 @@
             <div class="about-slide-left about-block" style="--i: 1">
                 <h2 data-de="01 — Über mich" data-en="01 — About me">01 — Über mich</h2>
                 <p data-de="Ich bin 17 Jahre alt, komme ursprünglich aus Kanada und bin eine kreative, neugierige Person mit einer grossen Leidenschaft für Kunst, Gestaltung und visuelle Ideen. Schon seit meiner Kindheit interessieren mich Zeichnen und Animation. Ich liebe es, eigene Ideen zu entwickeln, mit verschiedenen Techniken zu experimentieren und meine Vorstellungen kreativ umzusetzen." data-en="I'm 17 years old, originally from Canada, and a creative, curious person with a great passion for art, design and visual ideas. I've been interested in drawing and animation since childhood. I love developing my own ideas, experimenting with different techniques and bringing my ideas to life creatively.">Ich bin 17 Jahre alt, komme ursprünglich aus Kanada und bin eine kreative, neugierige Person mit einer grossen Leidenschaft für Kunst, Gestaltung und visuelle Ideen. Schon seit meiner Kindheit interessieren mich Zeichnen und Animation. Ich liebe es, eigene Ideen zu entwickeln, mit verschiedenen Techniken zu experimentieren und meine Vorstellungen kreativ umzusetzen.</p>
-                <p data-de="Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Arts Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen." data-en="I'm currently attending the art and design foundation course at First Floor Arts Academy, where I'm building my creative foundations and discovering new areas of visual design. I want to develop my skills further, gain practical experience and turn my passion into a career by training as a graphic designer or interactive media designer.">Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Arts Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen.</p>
+                <p data-de="Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Design Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen." data-en="I'm currently attending the art and design foundation course at First Floor Design Academy, where I'm building my creative foundations and discovering new areas of visual design. I want to develop my skills further, gain practical experience and turn my passion into a career by training as a graphic designer or interactive media designer.">Zurzeit besuche ich den gestalterischen Vorkurs an der First Floor Design Academy, wo ich meine gestalterischen Grundlagen erweitere und neue Bereiche der visuellen Gestaltung kennenlerne. Nun möchte ich meine Fähigkeiten weiterentwickeln, praktische Erfahrungen sammeln und meine Leidenschaft im Rahmen einer Ausbildung als Grafikerin oder Interactive Media Designerin zum Beruf machen.</p>
             </div>
             <div class="about-right">
                 <div class="about-slide-right about-block" style="--i: 1">
@@ -2089,6 +2381,9 @@
                         <li>Blender</li>
                         <li>Photoshop</li>
                         <li>InDesign</li>
+                        <li>Adobe Illustrator</li>
+                        <li>Lightroom</li>
+                        <li data-de="Fotografie" data-en="Photography">Fotografie</li>
                         <li>Procreate</li>
                         <li>Ibis Paint X</li>
                         <li>Flipaclip</li>
@@ -2123,7 +2418,7 @@
             </div>
             <div class="contact-block">
                 <h2 data-de="03 — Lebenslauf" data-en="03 — CV">03 — Lebenslauf</h2>
-                <a class="contact-link contact-download" href="./LEBENSLAUF/VERSIONEN/roisin_lebenslauf_06.pdf" download data-de="Lebenslauf herunterladen ↓" data-en="Download CV ↓">Lebenslauf herunterladen &darr;</a>
+                <a class="contact-link contact-download" href="./LEBENSLAUF/Roisin_Kopp_Lebenslauf_geschuetzt.pdf" download="Roisin_Kopp_Lebenslauf.pdf" data-de="Lebenslauf herunterladen (PIN zum Öffnen) ↓" data-en="Download CV (PIN required to open) ↓">Lebenslauf herunterladen (PIN zum Öffnen) &darr;</a>
             </div>
         </div>
     </section>
@@ -2151,7 +2446,40 @@
             <figcaption>
                 <span id="artwork-viewer-title" class="artwork-viewer-title"></span>
                 <span id="artwork-viewer-detail" class="artwork-viewer-detail"></span>
-                <span id="artwork-viewer-count" class="artwork-viewer-count" hidden></span>
+                <div id="artwork-photography-info" class="artwork-photography-info" hidden>
+                    <h3 data-de="Das Projekt" data-en="The project">Das Projekt</h3>
+                    <p id="artwork-photography-description"></p>
+                    <div class="artwork-photography-section">
+                        <button id="artwork-photography-link" class="artwork-photography-feature" type="button" aria-label="Fotostrecke ansehen" data-de-label="Fotostrecke ansehen" data-en-label="View photo series">
+                            <svg class="artwork-photography-icon" viewBox="-8 -8 144 132" aria-hidden="true">
+                                <g fill="#100713" stroke="currentColor" stroke-width="4" stroke-linejoin="round">
+                                    <g transform="rotate(13 80 63)">
+                                        <rect x="50" y="23" width="57" height="74" rx="1"></rect>
+                                        <path d="M50 86h57v11H50z" fill="currentColor"></path>
+                                    </g>
+                                    <g transform="rotate(2 66 53)">
+                                        <rect x="37" y="12" width="60" height="80" rx="1"></rect>
+                                        <path d="M37 81h60v11H37z" fill="currentColor"></path>
+                                    </g>
+                                    <g transform="rotate(-13 44 68)">
+                                        <rect x="13" y="28" width="62" height="80" rx="1"></rect>
+                                        <path d="M13 97h62v11H13z" fill="currentColor"></path>
+                                    </g>
+                                </g>
+                                <path d="M111 3c1.5 9 2.5 10 11 11.5-8.5 1.5-9.5 2.5-11 11.5-1.5-9-2.5-10-11-11.5C108.5 13 109.5 12 111 3Z" fill="currentColor"></path>
+                            </svg>
+                            <span class="artwork-photography-copy">
+                                <span class="artwork-photography-heading" data-de="Fotografie" data-en="Photography">Fotografie</span>
+                                <span class="artwork-photography-subtitle" data-de="Fotostrecke · Magazinprojekt" data-en="Photo series · Magazine project">Fotostrecke · Magazinprojekt</span>
+                                <span data-de="Entdecke die gesamte Fotostrecke zu diesem Projekt." data-en="Discover the complete photo series for this project.">Entdecke die gesamte Fotostrecke zu diesem Projekt.</span>
+                                <span class="artwork-photography-action" data-de="Fotostrecke ansehen →" data-en="View photo series →">Fotostrecke ansehen →</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+                <div id="artwork-viewer-pagination" class="artwork-viewer-pagination">
+                    <span id="artwork-viewer-count" class="artwork-viewer-count" hidden></span>
+                </div>
             </figcaption>
         </figure>
         <section id="artwork-project" class="artwork-project" aria-labelledby="artwork-project-title" hidden>
@@ -2159,7 +2487,7 @@
             <h2 id="artwork-project-title"></h2>
             <p id="artwork-project-description" class="artwork-project-description"></p>
             <div id="artwork-project-items"></div>
-            <nav class="artwork-project-nav" aria-label="Projekte" data-de-label="Projekte" data-en-label="Projects">
+            <nav id="artwork-project-nav" class="artwork-project-nav" aria-label="Projekte" data-de-label="Projekte" data-en-label="Projects">
                 <button id="artwork-project-previous" type="button" data-de="← Vorheriges Projekt" data-en="← Previous project">&larr; Vorheriges Projekt</button>
                 <span id="artwork-project-count"></span>
                 <button id="artwork-project-next" type="button" data-de="Nächstes Projekt →" data-en="Next project →">Nächstes Projekt &rarr;</button>
@@ -2187,6 +2515,6 @@
         </div>
     </dialog>
     <script type="module" src="./startup-lamp.js?v=5"></script>
-    <script type="module" src="./main.js?v=116"></script>
+    <script type="module" src="./main.js?v=146"></script>
 </body>
 </html>

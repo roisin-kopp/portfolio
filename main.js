@@ -10,7 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { createRoomBackground } from './room-background.js?v=7';
-import { getLanguage, setLanguage, translate } from './language.js?v=12';
+import { getLanguage, setLanguage, translate } from './language.js?v=18';
 import { createMagazineViewer } from './magazine.js?v=7';
 
 // =====================================
@@ -320,9 +320,30 @@ const camera = new THREE.PerspectiveCamera(
 // =====================================
 // RENDERER
 // =====================================
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: true
+const mobileRoom = window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+const roomLoadError = document.getElementById('room-load-error');
+const roomLoadRetry = document.getElementById('room-load-retry');
+let startupFailed = false;
+
+function showRoomLoadError() {
+  startupFailed = true;
+  roomLoadError.hidden = false;
+  roomLoadRetry.focus();
+}
+
+roomLoadRetry.addEventListener('click', () => window.location.reload());
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+} catch (error) {
+  showRoomLoadError();
+  throw error;
+}
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  console.error('The room WebGL context was lost.');
+  showRoomLoadError();
 });
 
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -509,6 +530,7 @@ let blinkPhase = 'waiting';
 let nextBlinkIn = 2.5 + Math.random() * 2.5;
 
 const dracoLoader = new DRACOLoader();
+if (mobileRoom) dracoLoader.setWorkerLimit(2);
 dracoLoader.setDecoderPath(
   './node_modules/three/examples/jsm/libs/draco/'
 );
@@ -523,8 +545,7 @@ characterLoader.register(
 
 const startupAssets = new Map([
   ['room', 0],
-  ['character', 0],
-  ['lava', 0]
+  ['character', 0]
 ]);
 const startupCompletedAssets = new Set();
 const startupScreen = document.getElementById('startup-screen');
@@ -570,14 +591,17 @@ function updateStartupProgress(asset, progress, completed = false) {
     Math.max(startupAssets.get(asset), THREE.MathUtils.clamp(progress, 0, 1))
   );
 
-  startupReady = startupCompletedAssets.size === startupAssets.size;
+  const ready = !startupFailed && startupCompletedAssets.size === startupAssets.size;
+  if (ready && !startupReady) loadLavaAnimation();
+  startupReady = ready;
 }
 
 function dismissStartupScreen() {
-  if (!startupReady || startupScreenDismissed || !startupScreen) return;
+  if (!startupReady || startupFailed || startupScreenDismissed || !startupScreen) return;
 
   startupScreenDismissed = true;
   window.setTimeout(() => {
+    if (startupFailed) return;
     if (previewGateActive) previewGate.hidden = false;
     startupScreen.classList.add('is-hidden');
     startupScreen.setAttribute('aria-hidden', 'true');
@@ -745,7 +769,7 @@ const introLines = [
   'Mit der Maus oder dem Trackpad kannst du klicken und ziehen, um dich umzusehen.',
   'Halte die Umschalttaste (Shift) gedrückt und klicke und ziehe, um den Raum zu verschieben.',
   'Mit dem Mausrad kannst du zoomen, oder am Trackpad mit zwei Fingern spreizen oder zusammenziehen.',
-  'Klicke auf Zeichnungen am Boden, Poster an der Wand und weitere Dinge im Raum.',
+  'Klicke auf Zeichnungen am Boden, Poster an der Wand, Bilderrahmen im Regal und weitere Dinge im Raum, um meine Arbeiten anzusehen.',
   'Du kannst auch mich anklicken, um mehr über mich herauszufinden.',
   "Das war's. Viel Spass!"
 ];
@@ -1320,9 +1344,11 @@ function getMutedPurpleColor(baseColor) {
   return purpleColor;
 }
 
-function captureRoomWarmMaterials(root) {
-  roomWarmMaterials.length = 0;
-  roomWarmMaterialByMaterial.clear();
+function captureRoomWarmMaterials(root, append = false) {
+  if (!append) {
+    roomWarmMaterials.length = 0;
+    roomWarmMaterialByMaterial.clear();
+  }
 
   root.traverse((object) => {
     if (!object.isMesh) return;
@@ -1542,9 +1568,45 @@ const posterGalleryItems = [
   { type: 'image', title: 'Plakat', detail: 'Mit Ibispaint X Erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster.png' }
 ];
 
-const posterArtwork = (index) => ({
-  ...posterGalleryItems[index],
-  gallery: posterGalleryItems,
+const photographyDescription = 'Das Foto auf diesem Plakat habe ich selbst für mein Magazinprojekt über verschiedene Make-up-Stile aufgenommen.';
+const photographyProject = (title, files) => ({
+  title,
+  description: photographyDescription,
+  items: files.map(([file, label]) => ({
+    type: 'image',
+    src: `./assets/photography/${file}?v=2`,
+    label
+  }))
+});
+const newPosterGalleryItems = [
+  {
+    type: 'image', title: 'Gyaru Plakat', detail: 'Plakat', image: './assets/gyaru_poster_web.webp',
+    photography: photographyProject('Gyaru Fotografie', [
+      ['gyaru-01.webp', 'Im Fokus'],
+      ['gyaru-02.webp', 'Peace'],
+      ['gyaru-03.webp', 'Klapphandy'],
+      ['gyaru-04.webp', 'Spiegelblick'],
+      ['gyaru-05.webp', 'Farbspiel'],
+      ['gyaru-06.webp', 'Lieblingsstücke'],
+      ['gyaru-07.webp', 'Auszeit']
+    ])
+  },
+  {
+    type: 'image', title: 'Goth Plakat', detail: 'Plakat', image: './assets/goth_poster_web.webp',
+    photography: photographyProject('Goth Fotografie', [
+      ['goth-01.webp', 'Im Schatten'],
+      ['goth-02.webp', 'Rauch'],
+      ['goth-03.webp', 'Kontraste'],
+      ['goth-04.webp', 'Im Rahmen'],
+      ['goth-06.webp', 'Magazin Cover Portrait'],
+      ['goth-07.webp', 'Ausdruck']
+    ])
+  }
+];
+
+const posterArtwork = (index, gallery = posterGalleryItems) => ({
+  ...gallery[index],
+  gallery,
   initialGalleryIndex: index,
   hoverAxis: [1, 0, 0]
 });
@@ -1586,6 +1648,8 @@ const floorArtworkByName = new Map([
   ['beasteater_poster_01', posterArtwork(0)],
   ['beasteater_poster_02', posterArtwork(1)],
   ['Plane.005', posterArtwork(2)],
+  ['goth_poster', posterArtwork(1, newPosterGalleryItems)],
+  ['gyaru_poster', posterArtwork(0, newPosterGalleryItems)],
   ['cat_page', {
     title: 'Robot Katze',
     detail: 'Bleistiftzeichnung',
@@ -1649,6 +1713,7 @@ const interactiveDrawings = [];
 const artworkRaycaster = new THREE.Raycaster();
 const artworkPointer = new THREE.Vector2();
 const artworkViewer = document.getElementById('artwork-viewer');
+const artworkViewerClose = document.getElementById('artwork-viewer-close');
 const artworkViewerImage = document.getElementById('artwork-viewer-image');
 const artworkViewerVideo = document.getElementById('artwork-viewer-video');
 const artworkViewerKeyed = document.getElementById('artwork-viewer-keyed');
@@ -1658,6 +1723,11 @@ const artworkViewerCount = document.getElementById('artwork-viewer-count');
 const artworkViewerPrevious = document.getElementById('artwork-viewer-previous');
 const artworkViewerNext = document.getElementById('artwork-viewer-next');
 const artworkViewerFigure = document.getElementById('artwork-viewer-figure');
+const artworkViewerMedia = artworkViewerFigure.querySelector('.artwork-viewer-media');
+const artworkViewerPagination = document.getElementById('artwork-viewer-pagination');
+const artworkPhotographyInfo = document.getElementById('artwork-photography-info');
+const artworkPhotographyDescription = document.getElementById('artwork-photography-description');
+const artworkPhotographyLink = document.getElementById('artwork-photography-link');
 const artworkProject = document.getElementById('artwork-project');
 const artworkProjectTitle = document.getElementById('artwork-project-title');
 const artworkProjectDescription = document.getElementById('artwork-project-description');
@@ -1666,6 +1736,7 @@ const artworkProjectBack = document.getElementById('artwork-project-back');
 const artworkProjectPrevious = document.getElementById('artwork-project-previous');
 const artworkProjectNext = document.getElementById('artwork-project-next');
 const artworkProjectCount = document.getElementById('artwork-project-count');
+const artworkProjectNav = document.getElementById('artwork-project-nav');
 let hoveredDrawing = null;
 artworkViewerVideo?.addEventListener('loadedmetadata', () => {
   if (artworkViewerVideo.videoWidth) {
@@ -1680,11 +1751,41 @@ let activeArtworkItems = [];
 let activeArtworkIndex = 0;
 let projectTransition = null;
 let projectVideoObserver = null;
+let photographyReturn = null;
+let photographySlideAnimations = [];
+const photographySlideText = [artworkViewerTitle, artworkViewerDetail, artworkPhotographyInfo];
 
-function initializeFloorArtwork(room) {
+function cancelPhotographySlideAnimations() {
+  photographySlideAnimations.forEach((animation) => animation.cancel());
+  photographySlideAnimations = [];
+}
+
+function animatePhotographySlide(image, entering) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
+
+  const options = {
+    duration: entering ? 380 : 240,
+    easing: entering ? 'cubic-bezier(0.15, 0.8, 0.3, 1)' : 'ease-in',
+    fill: entering ? 'none' : 'forwards'
+  };
+  return [[image, -40], ...photographySlideText.map((element) => [element, 40])].map(([element, offset]) => {
+    const outside = { opacity: 0, transform: `translateX(${offset}px)` };
+    const inside = { opacity: 1, transform: 'translateX(0)' };
+    return element.animate(entering ? [outside, inside] : [inside, outside], options);
+  });
+}
+
+function setArtworkNavigationLayout(photography) {
+  const container = photography ? artworkViewerPagination : artworkViewerMedia;
+  if (artworkViewerPrevious.parentElement === container) return;
+  container.prepend(artworkViewerPrevious);
+  container.append(artworkViewerNext);
+}
+
+function initializeFloorArtwork(room, artworkByName = floorArtworkByName) {
   const artworkNodes = [];
   room.traverse((object) => {
-    const artwork = floorArtworkByName.get(object.name);
+    const artwork = artworkByName.get(object.name);
     if (artwork) artworkNodes.push({ object, artwork });
   });
 
@@ -1932,7 +2033,9 @@ function startKeyedVideo(key, erode = 0, crop = [0, 0, 0, 0], scale = 1) {
 }
 
 async function showArtworkSlide(index, direction = 1) {
-  if (activeArtworkItems.length === 0 || !artworkViewer) return;
+  if (activeArtworkItems.length === 0 || !artworkViewer ||
+      artworkViewer.classList.contains('is-photography-closing') ||
+      artworkViewer.classList.contains('is-photography-transitioning')) return;
 
   const nextIndex = Math.min(Math.max(index, 0), activeArtworkItems.length - 1);
   if (artworkViewer.open && nextIndex === activeArtworkIndex && index !== nextIndex) return;
@@ -1940,9 +2043,13 @@ async function showArtworkSlide(index, direction = 1) {
   activeArtworkIndex = nextIndex;
   const item = activeArtworkItems[activeArtworkIndex];
   const requestId = ++artworkRequestId;
+  const photography = Boolean(item.photography);
 
   const outgoing = [artworkViewerImage, artworkViewerKeyed, artworkViewerVideo].find((element) => !element.hidden);
   const switching = artworkViewer.open && Boolean(outgoing);
+  const photographySwitch = switching && photography && artworkViewer.classList.contains('has-photography');
+  if (photography) artworkViewer.classList.add('is-photography-transitioning');
+  cancelPhotographySlideAnimations();
   artworkViewer.classList.toggle('is-switching', switching);
   const slideIn = (element) => {
     if (!switching) return;
@@ -1955,7 +2062,14 @@ async function showArtworkSlide(index, direction = 1) {
     );
   };
 
-  if (switching) {
+  if (photographySwitch) {
+    photographySlideAnimations = animatePhotographySlide(outgoing, false);
+    await Promise.allSettled(photographySlideAnimations.map((animation) => animation.finished));
+    if (requestId !== artworkRequestId || !artworkViewer.open) return;
+    photographySlideText.forEach((element) => { element.style.opacity = '0'; });
+    outgoing.hidden = true;
+    cancelPhotographySlideAnimations();
+  } else if (switching) {
     const slideOut = outgoing.animate(
       [
         { transform: 'translateX(0)', opacity: 1 },
@@ -1969,6 +2083,7 @@ async function showArtworkSlide(index, direction = 1) {
     if (requestId !== artworkRequestId) return;
   }
 
+  photographySlideText.forEach((element) => { element.style.opacity = photography ? '0' : ''; });
   artworkViewerImage.style.opacity = '0';
   artworkViewerImage.hidden = true;
   artworkViewerImage.style.opacity = '0';
@@ -1982,6 +2097,16 @@ async function showArtworkSlide(index, direction = 1) {
 
   artworkViewerTitle.textContent = translate(item.title);
   artworkViewerDetail.textContent = translate(item.detail);
+  artworkViewerDetail.hidden = false;
+  if (item.photography) {
+    artworkViewerFigure.setAttribute('aria-labelledby', 'artwork-viewer-title');
+  } else {
+    artworkViewerFigure.removeAttribute('aria-labelledby');
+  }
+  setArtworkNavigationLayout(photography);
+  artworkViewer.classList.toggle('has-photography', photography);
+  artworkPhotographyInfo.hidden = !photography;
+  if (photography) artworkPhotographyDescription.textContent = translate(photographyDescription);
   artworkViewerCount.textContent = `${activeArtworkIndex + 1} / ${activeArtworkItems.length}`;
   artworkViewerCount.hidden = activeArtworkItems.length < 2;
   artworkViewerPrevious.hidden = activeArtworkItems.length < 2;
@@ -2020,13 +2145,22 @@ async function showArtworkSlide(index, direction = 1) {
     if (requestId !== artworkRequestId || !artworkViewer.open) return;
 
     artworkViewerDetail.textContent = translate(item.detail);
+    artworkViewerDetail.hidden = photography;
     artworkViewerImage.hidden = false;
     artworkViewerImage.alt = `${translate(item.title)}, ${translate(item.detail)}`;
     artworkViewerImage.src = readyImage.src;
     artworkViewerImage.style.opacity = '1';
-    slideIn(artworkViewerImage);
+    if (photography) {
+      photographySlideText.forEach((element) => { element.style.opacity = ''; });
+      artworkViewer.classList.remove('is-photography-transitioning');
+      photographySlideAnimations = animatePhotographySlide(artworkViewerImage, true);
+    } else {
+      slideIn(artworkViewerImage);
+    }
   } catch (error) {
     if (requestId === artworkRequestId) {
+      photographySlideText.forEach((element) => { element.style.opacity = ''; });
+      artworkViewer.classList.remove('is-photography-transitioning');
       artworkViewerDetail.textContent = getLanguage() === 'en' ? 'Media could not be loaded' : 'Medium konnte nicht geladen werden';
       console.error('Artwork gallery item failed to load:', error);
     }
@@ -2035,14 +2169,22 @@ async function showArtworkSlide(index, direction = 1) {
 
 function clearArtworkViewerImage() {
   artworkRequestId += 1;
+  cancelPhotographySlideAnimations();
+  photographySlideText.forEach((element) => { element.style.opacity = ''; });
   projectTransition?.cancel();
   projectTransition = null;
   projectVideoObserver?.disconnect();
   projectVideoObserver = null;
   artworkProjectItems.querySelectorAll('video').forEach((video) => video.pause());
-  artworkViewer.classList.remove('is-project', 'is-switching', 'is-project-opening', 'is-project-closing');
+  artworkViewer.classList.remove('is-project', 'is-switching', 'is-project-opening', 'is-project-closing', 'is-photography-transitioning', 'is-photography-closing', 'has-photography');
   artworkProject.hidden = true;
+  artworkProjectNav.hidden = false;
   artworkViewerFigure.hidden = false;
+  setArtworkNavigationLayout(false);
+  artworkViewerFigure.removeAttribute('aria-labelledby');
+  artworkViewerDetail.hidden = false;
+  artworkPhotographyInfo.hidden = true;
+  artworkProjectBack.textContent = artworkProjectBack.dataset[getLanguage()];
   artworkProjectItems.replaceChildren();
   stopKeyedVideo();
   artworkViewerImage.style.opacity = '0';
@@ -2054,10 +2196,12 @@ function clearArtworkViewerImage() {
   artworkViewerVideo.hidden = true;
   activeArtworkItems = [];
   activeArtworkIndex = 0;
+  photographyReturn = null;
 }
 
 function closeArtworkViewer() {
-  if (!artworkViewer.open || artworkViewer.classList.contains('is-project-closing')) return;
+  if (!artworkViewer.open || artworkViewer.classList.contains('is-project-closing') ||
+      artworkViewer.classList.contains('is-photography-closing')) return;
   if (artworkViewer.classList.contains('is-project')) {
     projectTransition?.cancel();
     projectTransition = null;
@@ -2066,6 +2210,34 @@ function closeArtworkViewer() {
     artworkProjectItems.querySelectorAll('video').forEach((video) => video.pause());
     artworkViewer.classList.remove('is-project-opening');
     artworkViewer.classList.add('is-project-closing');
+    return;
+  }
+  if (artworkViewer.classList.contains('has-photography') &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const requestId = ++artworkRequestId;
+    const sliding = [[artworkViewerImage, -40], ...photographySlideText.map((element) => [element, 40])]
+      .filter(([element]) => !element.hidden)
+      .map(([element, offset]) => {
+        const style = getComputedStyle(element);
+        return { element, offset, opacity: style.opacity, transform: style.transform };
+      });
+    cancelPhotographySlideAnimations();
+    artworkViewer.classList.add('is-photography-closing');
+    const options = { duration: 240, easing: 'ease-in', fill: 'forwards' };
+    photographySlideAnimations = [
+      ...sliding.map(({ element, offset, opacity, transform }) => element.animate(
+        [{ opacity, transform }, { opacity: 0, transform: `translateX(${offset}px)` }],
+        options
+      )),
+      ...[artworkViewerClose, artworkViewerPrevious, artworkViewerNext, artworkViewerCount]
+        .filter((element) => !element.hidden)
+        .map((element) => element.animate([{ opacity: getComputedStyle(element).opacity }, { opacity: 0 }], options))
+    ];
+    Promise.allSettled(photographySlideAnimations.map((animation) => animation.finished)).then(() => {
+      if (requestId !== artworkRequestId || !artworkViewer.open) return;
+      clearRoomArtworkBlur();
+      artworkViewer.close();
+    });
     return;
   }
   clearRoomArtworkBlur();
@@ -2272,10 +2444,25 @@ const portfolioCategories = [
       ['fimo_stars_3D.jpeg', 'Fimo Sterne', 'Fimo',
         'Diese Sterne habe ich aus Fimo gemacht und bemalt. Jeder hat seinen eigenen Gesichtsausdruck.']
     ]
+  },
+  {
+    key: 'photography',
+    name: 'Fotografie',
+    nameEn: 'Photography',
+    subtitle: 'Gyaru · Goth',
+    gallery: newPosterGalleryItems.flatMap(({ photography }) =>
+      photography.items.map((photo) => ({
+        type: 'image',
+        title: photography.title,
+        detail: photo.label,
+        image: photo.src,
+        project: { title: photography.title, description: '', items: [photo] }
+      }))
+    )
   }
 ].map((category) => ({
   ...category,
-  gallery: category.items.map(([file, title, detail, description]) => {
+  gallery: category.gallery ?? category.items.map(([file, title, detail, description]) => {
     const path = file.startsWith('./') ? file : `${portfolioRoot}/${category.key.toUpperCase()}/${file}`;
     const project = { title, description, items: [], ...portfolioProjects[file] };
     const videoConfig = ipadGalleryItems.find((entry) => entry.src === path && entry.chromaKey);
@@ -2405,8 +2592,9 @@ function showArtworkProject(index) {
   activeArtworkIndex = index;
 
   const currentSrc = item.type === 'video' ? item.src : item.image;
+  const currentEntry = item.project.items.find((entry) => entry.src === currentSrc);
   const items = [
-    { type: item.type, src: currentSrc, label: item.project.items.find((entry) => entry.src === currentSrc)?.label ?? 'Final', chromaKey: item.chromaKey, chromaCrop: item.chromaCrop, chromaErode: item.chromaErode },
+    { type: item.type, src: currentSrc, label: currentEntry?.label ?? 'Final', number: currentEntry?.number, chromaKey: item.chromaKey, chromaCrop: item.chromaCrop, chromaErode: item.chromaErode },
     ...item.project.items.filter((entry) => entry.src !== currentSrc).map((entry) => {
       const config = ipadGalleryItems.find((video) => video.src === entry.src && video.chromaKey);
       return config ? { ...entry, chromaKey: config.chromaKey, chromaCrop: config.chromaCrop, chromaErode: config.chromaErode } : entry;
@@ -2420,7 +2608,8 @@ function showArtworkProject(index) {
     const section = document.createElement('section');
     section.className = 'artwork-project-item';
     const heading = document.createElement('h3');
-    heading.textContent = translate(entry.label);
+    const label = entry.number ? `${translate(entry.label)} ${entry.number}` : translate(entry.label);
+    heading.textContent = label;
     section.append(heading);
 
     if (entry.description) {
@@ -2433,7 +2622,7 @@ function showArtworkProject(index) {
     if (entry.type === 'pdf') {
       const frame = document.createElement('iframe');
       frame.src = entry.src;
-      frame.title = `${translate(item.project.title)}: ${translate(entry.label)}`;
+      frame.title = `${translate(item.project.title)}: ${label}`;
       frame.loading = 'lazy';
       const link = document.createElement('a');
       link.href = entry.src;
@@ -2446,7 +2635,7 @@ function showArtworkProject(index) {
     } else {
       const media = document.createElement('img');
       media.src = entry.src;
-      media.alt = `${translate(item.project.title)}: ${translate(entry.label)}`;
+      media.alt = `${translate(item.project.title)}: ${label}`;
       media.loading = 'lazy';
       if (entry.background) media.style.backgroundColor = entry.background;
       section.append(media);
@@ -2455,6 +2644,10 @@ function showArtworkProject(index) {
   }));
   artworkViewerFigure.hidden = true;
   artworkProject.hidden = false;
+  artworkProjectNav.hidden = Boolean(photographyReturn);
+  artworkProjectBack.textContent = photographyReturn
+    ? translate('← Plakat')
+    : artworkProjectBack.dataset[getLanguage()];
   artworkViewer.classList.add('is-project');
   artworkProjectPrevious.disabled = index === 0;
   artworkProjectNext.disabled = index === activeArtworkItems.length - 1;
@@ -2518,7 +2711,40 @@ function switchArtworkProject(index) {
   };
 }
 
-artworkProjectBack.addEventListener('click', closeArtworkViewer);
+artworkPhotographyLink.addEventListener('click', () => {
+  if (artworkViewer.classList.contains('is-photography-closing')) return;
+  const photography = activeArtworkItems[activeArtworkIndex]?.photography;
+  if (!photography?.items.length) {
+    console.error('Cannot open photography gallery: no photographs were found.');
+    return;
+  }
+  photographyReturn = { items: activeArtworkItems, index: activeArtworkIndex };
+  activeArtworkItems = [{ type: 'image', image: photography.items[0].src, project: photography }];
+  showArtworkProject(0);
+  artworkViewer.classList.add('is-project-opening');
+});
+
+artworkProjectBack.addEventListener('click', () => {
+  if (!photographyReturn) {
+    closeArtworkViewer();
+    return;
+  }
+  projectTransition?.cancel();
+  projectTransition = null;
+  projectVideoObserver?.disconnect();
+  projectVideoObserver = null;
+  activeArtworkItems = photographyReturn.items;
+  activeArtworkIndex = photographyReturn.index;
+  photographyReturn = null;
+  artworkViewer.classList.remove('is-project', 'is-project-opening', 'is-project-closing');
+  artworkProject.hidden = true;
+  artworkProjectNav.hidden = false;
+  artworkProjectItems.replaceChildren();
+  artworkProjectBack.textContent = artworkProjectBack.dataset[getLanguage()];
+  artworkViewerFigure.hidden = false;
+  artworkViewer.scrollTop = 0;
+  artworkPhotographyLink.focus();
+});
 artworkProjectPrevious.addEventListener('click', () => switchArtworkProject(activeArtworkIndex - 1));
 artworkProjectNext.addEventListener('click', () => switchArtworkProject(activeArtworkIndex + 1));
 
@@ -2538,7 +2764,7 @@ function renderPortfolioCards() {
 
       const parts = [
         ['portfolio-card-number', String(index + 1).padStart(2, '0')],
-        ['portfolio-card-name', category.name],
+        ['portfolio-card-name', getLanguage() === 'en' && category.nameEn ? category.nameEn : translate(category.name)],
         ['portfolio-card-arrow', '\u2197'],
         ['portfolio-card-sub', category.subtitle]
       ].map(([className, text]) => {
@@ -2562,7 +2788,9 @@ function showPortfolioCategory(category) {
   portfolioOverlay.classList.toggle('is-returning', !inGallery && wasGallery);
   portfolioCards.hidden = inGallery;
   portfolioGallery.hidden = !inGallery;
-  portfolioTitle.textContent = inGallery ? translate(category.name) : 'Portfolio';
+  portfolioTitle.textContent = inGallery
+    ? (getLanguage() === 'en' && category.nameEn ? category.nameEn : translate(category.name))
+    : 'Portfolio';
   portfolioOverlay.scrollTop = 0;
 
   if (!inGallery) {
@@ -2773,7 +3001,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   if (isCharacterHovered) openCharacterAbout();
 });
 
-document.getElementById('artwork-viewer-close')?.addEventListener('click', () => {
+artworkViewerClose?.addEventListener('click', () => {
   closeArtworkViewer();
 });
 
@@ -2782,7 +3010,7 @@ artworkViewer?.addEventListener('click', (event) => {
 });
 
 artworkViewer?.addEventListener('cancel', (event) => {
-  if (artworkViewer.classList.contains('is-project')) {
+  if (artworkViewer.classList.contains('is-project') || artworkViewer.classList.contains('has-photography')) {
     event.preventDefault();
     closeArtworkViewer();
   }
@@ -2806,6 +3034,114 @@ artworkViewer?.addEventListener('close', () => {
 // =====================================
 // LOAD ROOM
 // =====================================
+function addFrameLighting(frame) {
+  const bounds = new THREE.Box3().setFromObject(frame);
+  const height = bounds.max.y - bounds.min.y;
+  if (height <= 0) {
+    console.error(`Cannot light frame ${frame.name}: invalid bounds.`);
+    return;
+  }
+
+  const highlightStrength = (frame.name === 'frame002' ? 0.65 : 1) * 0.6;
+  frame.traverse((object) => {
+    if (!object.isMesh || !/^wood(?:\.|$)/.test(object.material.name)) return;
+    const material = object.material;
+    const previousOnBeforeCompile = material.onBeforeCompile;
+    const previousProgramCacheKey = material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = function (shader, rendererInstance) {
+      previousOnBeforeCompile.call(this, shader, rendererInstance);
+      shader.uniforms.frameBottom = { value: bounds.min.y };
+      shader.uniforms.frameHeight = { value: height };
+      shader.uniforms.frameHighlightStrength = { value: highlightStrength };
+      shader.uniforms.frameHighlightColor = { value: new THREE.Color(0x0d058a) };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float frameWorldY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nframeWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying float frameWorldY;
+          uniform float frameBottom;
+          uniform float frameHeight;
+          uniform float frameHighlightStrength;
+          uniform vec3 frameHighlightColor;`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float frameTop = smoothstep(0.45, 1.0, (frameWorldY - frameBottom) / frameHeight);
+          diffuseColor.rgb *= vec3(0.90, 0.93, 1.10);
+          diffuseColor.rgb += frameHighlightColor * frameTop * frameHighlightStrength;`);
+    };
+    material.customProgramCacheKey = () => `${previousProgramCacheKey()}:frame-neon`;
+    material.needsUpdate = true;
+  });
+}
+
+function addFrameContactShadows(room, frames) {
+  const shelf = room.getObjectByName('Shelf');
+  if (!shelf) {
+    console.error('Cannot add frame contact shadows: shelf was not found.');
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(7, 2, 25, 0.55)');
+  gradient.addColorStop(0.65, 'rgba(7, 2, 25, 0.3)');
+  gradient.addColorStop(1, 'rgba(7, 2, 25, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const raycaster = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+
+  for (const frame of frames) {
+    const bounds = new THREE.Box3().setFromObject(frame);
+    const bottomPoints = [];
+    frame.updateWorldMatrix(true, true);
+    frame.traverse((object) => {
+      if (!object.isMesh || !/^wood(?:\.|$)/.test(object.material.name)) return;
+      const positions = object.geometry.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) {
+        const point = new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+        if (point.y <= bounds.min.y + (bounds.max.y - bounds.min.y) * 0.015) bottomPoints.push(point);
+      }
+    });
+    if (bottomPoints.length < 2) {
+      console.error(`Cannot add contact shadow for ${frame.name}: frame base was not found.`);
+      continue;
+    }
+
+    bottomPoints.sort((a, b) => a.x - b.x);
+    const left = bottomPoints[0];
+    const right = bottomPoints[bottomPoints.length - 1];
+    const direction = right.clone().sub(left).setY(0);
+    const width = direction.length();
+    if (width === 0) {
+      console.error(`Cannot add contact shadow for ${frame.name}: frame base has no width.`);
+      continue;
+    }
+    direction.normalize();
+    const center = left.clone().add(right).multiplyScalar(0.5);
+    raycaster.set(center.clone().setY(bounds.min.y + 0.5), down);
+    const hit = raycaster.intersectObject(shelf, true)[0];
+    if (!hit) {
+      console.error(`Cannot add contact shadow for ${frame.name}: shelf surface was not found.`);
+      continue;
+    }
+
+    const shadow = new THREE.Mesh(geometry, material);
+    const across = new THREE.Vector3(0, 1, 0).cross(direction);
+    shadow.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(direction, across, new THREE.Vector3(0, 1, 0)));
+    shadow.position.copy(hit.point).addScaledVector(down, -0.02);
+    shadow.scale.set(width * 1.12, 1.4, 1);
+    scene.add(shadow);
+    room.attach(shadow);
+  }
+}
+
 function addMagazineToTable(room) {
   const table = room.getObjectByName('table001');
   if (!table) {
@@ -2815,12 +3151,13 @@ function addMagazineToTable(room) {
   room.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(table);
   const size = bounds.getSize(new THREE.Vector3());
-  const width = size.x * 0.25;
+  const baseWidth = size.x * 0.25;
+  const width = baseWidth * 1.5;
   const length = width * 841.89 / 595.276;
   const thickness = width * 0.05;
   const rotation = 0.22;
   const position = new THREE.Vector3(
-    bounds.max.x - width * 1.25,
+    bounds.max.x - baseWidth * 1.25,
     bounds.max.y + thickness / 2 + 0.04,
     (bounds.min.z + bounds.max.z) / 2
   );
@@ -2832,8 +3169,12 @@ function addMagazineToTable(room) {
     (error) => console.error('Magazine cover texture failed to load:', error)
   );
   cover.colorSpace = THREE.SRGBColorSpace;
-  const edges = new THREE.MeshBasicMaterial({ color: 0x392054 });
-  const coverMaterial = new THREE.MeshBasicMaterial({ map: cover });
+  const edges = new THREE.MeshBasicMaterial({
+    color: 0x392054, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+  });
+  const coverMaterial = new THREE.MeshBasicMaterial({
+    map: cover, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+  });
   const magazine = new THREE.Mesh(
     new THREE.BoxGeometry(width, thickness, length),
     [edges, edges, coverMaterial, edges, edges, edges]
@@ -2854,7 +3195,10 @@ function addMagazineToTable(room) {
   shadowTexture.colorSpace = THREE.SRGBColorSpace;
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(width * 128 / 112, length * 192 / 176),
-    new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false })
+    new THREE.MeshBasicMaterial({
+      map: shadowTexture, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+    })
   );
   shadow.name = 'magazine-shadow';
   shadow.rotation.x = -Math.PI / 2;
@@ -2870,7 +3214,7 @@ function addMagazineToTable(room) {
 }
 
 loader.load(
-  './models/roisin_website_room_07_web.glb',
+  mobileRoom ? './models/roisin_website_room_07_mobile.glb' : './models/roisin_website_room_07_web.glb',
 
   (gltf) => {
     const room = gltf.scene;
@@ -2887,6 +3231,116 @@ loader.load(
     addMagazineToTable(room);
     initializeFloorArtwork(room);
     captureRoomWarmMaterials(room);
+
+    loader.load(
+      './models/roisin_website_posters_01_web.glb',
+      (postersGltf) => {
+        const posters = postersGltf.scene;
+        const replacements = [
+          ['beasteater_poster_02', 'gyaru_poster'],
+          ['Plane005', 'goth_poster']
+        ];
+        for (const [, replacement] of replacements) {
+          if (!posters.getObjectByName(replacement)) {
+            console.error(`Cannot replace wall poster: ${replacement} was not found.`);
+            return;
+          }
+        }
+
+        const wall = room.getObjectByName('room_baked');
+        if (!wall?.isMesh || Array.isArray(wall.material) || !wall.material.map) {
+          console.error('Cannot replace wall posters: baked wall texture was not found.');
+          return;
+        }
+        new THREE.TextureLoader().load(
+          './assets/room_baked_aligned_poster_shadows.webp',
+          (texture) => {
+            const source = texture.source;
+            texture.copy(wall.material.map);
+            texture.source = source;
+            texture.needsUpdate = true;
+            wall.material.map = texture;
+            wall.material.needsUpdate = true;
+
+            configureRoomMaterials(posters, true);
+            const gyaruTint = new THREE.Color().setRGB(0.62, 0.68, 1.15);
+            posters.getObjectByName('gyaru_poster').traverse((object) => {
+              if (!object.isMesh) return;
+              const materials = Array.isArray(object.material) ? object.material : [object.material];
+              for (const material of materials) material.color?.multiply(gyaruTint);
+            });
+            room.add(posters);
+            initializeFloorArtwork(posters);
+            captureRoomWarmMaterials(posters, true);
+
+            for (const [oldName] of replacements) {
+              const index = interactiveDrawings.findIndex((drawing) => drawing.name === oldName);
+              if (index === -1) {
+                console.error(`Cannot remove old wall poster: ${oldName} was not found.`);
+                continue;
+              }
+              const [oldPoster] = interactiveDrawings.splice(index, 1);
+              if (hoveredDrawing === oldPoster) setHoveredDrawing(null);
+              oldPoster.removeFromParent();
+            }
+          },
+          undefined,
+          (error) => console.error('Repaired wall texture failed to load:', error)
+        );
+      },
+      undefined,
+      (error) => console.error('Wall posters failed to load:', error)
+    );
+
+    loader.load(
+      './models/roisin_website_frames_01_web.glb',
+      (framesGltf) => {
+        const frames = framesGltf.scene;
+        const digitalGallery = portfolioCategories.find((category) => category.key === 'digital').gallery;
+        const frameProjects = [
+          ['frame', `${portfolioRoot}/DIGITAL/roisin_gurokawa_doodle_06.jpg`],
+          ['frame001', './assets/roisin_greyscale_v15_web.webp'],
+          ['frame002', `${portfolioRoot}/DIGITAL/roisin_digitale_charakterzeichnung_web.jpg`]
+        ];
+        const gallery = frameProjects
+          .map(([, image]) => digitalGallery.find((item) => item.image === image))
+          .filter(Boolean);
+        const frameArtwork = new Map();
+        for (const [name, image] of frameProjects) {
+          const index = gallery.findIndex((item) => item.image === image);
+          if (index === -1) {
+            console.error(`Cannot find portfolio project for ${name}: ${image}`);
+            continue;
+          }
+          frameArtwork.set(name, {
+            gallery,
+            initialGalleryIndex: index,
+            hoverAxis: [0, 0, 1],
+            tiltAxis: [0, 1, 0]
+          });
+        }
+        configureRoomMaterials(frames, true);
+        for (const frame of frames.children) {
+          const tint = frame.name === 'frame'
+            ? new THREE.Color().setRGB(0.48, 0.6, 1.8)
+            : new THREE.Color().setRGB(0.58, 0.65, 1.5);
+          tint.multiplyScalar(frame.name === 'frame001' ? 1.3 : 1.15);
+          frame.traverse((object) => {
+            if (!object.isMesh) return;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            for (const material of materials) material.color?.multiply(tint);
+          });
+        }
+        room.add(frames);
+        initializeFloorArtwork(frames, frameArtwork);
+        captureRoomWarmMaterials(frames, true);
+        const framePivots = frames.children.filter((frame) => frameArtwork.has(frame.name));
+        framePivots.forEach(addFrameLighting);
+        addFrameContactShadows(room, framePivots);
+      },
+      undefined,
+      (error) => console.error('Frames failed to load:', error)
+    );
     
     const lavaLampParts = [];
     room.traverse((object) => {
@@ -2977,7 +3431,7 @@ loader.load(
 
   (error) => {
     console.error('Room failed to load:', error);
-    updateStartupProgress('room', 1, true);
+    showRoomLoadError();
   }
 );
 
@@ -3215,14 +3669,14 @@ function disableChestSpringBones(springBoneManager) {
 // LOAD VRM CHARACTER
 // =====================================
 characterLoader.load(
-  './models/roisin_3d_model.vrm',
+  mobileRoom ? './models/roisin_3d_model_mobile.vrm' : './models/roisin_3d_model.vrm',
 
   (gltf) => {
     vrm = gltf.userData.vrm;
 
     if (!vrm) {
       console.error('No VRM was found in the loaded character file.');
-      updateStartupProgress('character', 1, true);
+      showRoomLoadError();
       return;
     }
 
@@ -3331,7 +3785,7 @@ characterLoader.load(
 
   (error) => {
     console.error('VRM character failed to load:', error);
-    updateStartupProgress('character', 1, true);
+    showRoomLoadError();
   }
 );
 
@@ -3557,128 +4011,126 @@ function updateBlink(delta) {
 // =====================================
 // LOAD LAVA BUBBLE ANIMATION FRAMES
 // =====================================
-loader.load(
-  './models/roisin_lava_animation_compressed.glb',
+function loadLavaAnimation() {
+  loader.load(
+    mobileRoom ? './models/roisin_lava_animation_mobile.glb' : './models/roisin_lava_animation_compressed.glb',
 
-  (gltf) => {
-    const lavaRoot = gltf.scene;
-    const frames = [];
+    (gltf) => {
+      const lavaRoot = gltf.scene;
+      const frames = [];
 
-    lavaRoot.traverse((object) => {
-      const match = object.name.match(/^Lava_Mball_frame_(\d+)$/i);
+      lavaRoot.traverse((object) => {
+        const match = object.name.match(/^Lava_Mball_frame_(\d+)$/i);
 
-      if (object.isMesh && match) {
-        frames.push({
-          number: Number(match[1]),
-          object
-        });
+        if (object.isMesh && match) {
+          frames.push({
+            number: Number(match[1]),
+            object
+          });
+        }
+      });
+
+      frames.sort((a, b) => a.number - b.number);
+
+      console.log('Lava animation frame count:', frames.length);
+
+      if (frames.length === 0) {
+        console.error(
+          'No lava frames found. Mesh names in file:',
+          lavaRoot.children.map((object) => object.name)
+        );
+        return;
       }
-    });
 
-    frames.sort((a, b) => a.number - b.number);
-
-    console.log('Lava animation frame count:', frames.length);
-
-    if (frames.length === 0) {
-      console.error(
-        'No lava frames found. Mesh names in file:',
-        lavaRoot.children.map((object) => object.name)
+      const frameObjects = new Set(
+        frames.map((frame) => frame.object)
       );
-      updateStartupProgress('lava', 1, true);
-      return;
-    }
 
-    const frameObjects = new Set(
-      frames.map((frame) => frame.object)
-    );
+      lavaRoot.traverse((object) => {
+        if (object.isMesh && !frameObjects.has(object)) {
+          object.visible = false;
+        }
+      });
 
-    lavaRoot.traverse((object) => {
-      if (object.isMesh && !frameObjects.has(object)) {
-        object.visible = false;
+      for (const frame of frames) {
+        frame.object.visible = false;
+        frame.object.frustumCulled = false;
+        frame.object.receiveShadow = true;
+        frame.object.layers.enable(lavaBloomLayer);
+
+        const materials = Array.isArray(frame.object.material)
+          ? frame.object.material
+          : [frame.object.material];
+        for (const material of materials) {
+          if (!material?.color || lavaBubbleWarmMaterialSet.has(material)) continue;
+          lavaBubbleWarmMaterialSet.add(material);
+          const baseColor = material.color.clone();
+          const baseEmissive = material.emissive?.clone() ?? null;
+          lavaBubbleWarmMaterials.push({
+            material,
+            baseColor,
+            warmColor: baseColor.clone().lerp(warmLavaBubbleColor, 0.92),
+            baseEmissive,
+            baseEmissiveIntensity: material.emissiveIntensity ?? 1,
+            warmEmissive: baseEmissive?.clone().lerp(warmLavaBubbleEmissive, 0.75) ?? null,
+            warmEmissiveIntensity: Math.min(material.emissiveIntensity ?? 1, 0.4)
+          });
+        }
       }
-    });
 
-    for (const frame of frames) {
-      frame.object.visible = false;
-      frame.object.frustumCulled = false;
-      frame.object.receiveShadow = true;
-      frame.object.layers.enable(lavaBloomLayer);
+      scene.add(lavaRoot);
+      addLavaGlowLight(lavaRoot);
+      lavaBubbleRoot = lavaRoot;
+      attachLavaBubblesToPivot();
 
-      const materials = Array.isArray(frame.object.material)
-        ? frame.object.material
-        : [frame.object.material];
-      for (const material of materials) {
-        if (!material?.color || lavaBubbleWarmMaterialSet.has(material)) continue;
-        lavaBubbleWarmMaterialSet.add(material);
-        const baseColor = material.color.clone();
-        const baseEmissive = material.emissive?.clone() ?? null;
-        lavaBubbleWarmMaterials.push({
-          material,
-          baseColor,
-          warmColor: baseColor.clone().lerp(warmLavaBubbleColor, 0.92),
-          baseEmissive,
-          baseEmissiveIntensity: material.emissiveIntensity ?? 1,
-          warmEmissive: baseEmissive?.clone().lerp(warmLavaBubbleEmissive, 0.75) ?? null,
-          warmEmissiveIntensity: Math.min(material.emissiveIntensity ?? 1, 0.4)
-        });
+      let currentFrameIndex = 0;
+      frames[0].object.visible = true;
+
+      const animationDuration = 10.4;
+      const fps = frames.length / animationDuration;
+      let elapsed = 0;
+
+      lavaAnimations.push((delta) => {
+        elapsed += delta;
+
+        const lastIndex = frames.length - 1;
+
+        if (lastIndex <= 0) return;
+
+        const cycleLength = lastIndex * 2;
+        const step = Math.floor(elapsed * fps) % cycleLength;
+
+        const nextFrameIndex =
+          step <= lastIndex
+            ? step
+            : cycleLength - step;
+
+        if (nextFrameIndex === currentFrameIndex) return;
+
+        frames[currentFrameIndex].object.visible = false;
+        frames[nextFrameIndex].object.visible = true;
+
+        currentFrameIndex = nextFrameIndex;
+      });
+
+      console.log('Ping-pong lava animation started.');
+    },
+
+    (progress) => {
+      if (progress.total > 0) {
+        console.log(
+          `Loading lava animation: ${Math.round(
+            progress.loaded / progress.total * 100
+          )}%`
+        );
       }
+    },
+
+    (error) => {
+      console.error('Lava animation failed to load:', error);
     }
-
-    scene.add(lavaRoot);
-    addLavaGlowLight(lavaRoot);
-    lavaBubbleRoot = lavaRoot;
-    attachLavaBubblesToPivot();
-
-    let currentFrameIndex = 0;
-    frames[0].object.visible = true;
-
-    const animationDuration = 10.4;
-    const fps = frames.length / animationDuration;
-    let elapsed = 0;
-
-    lavaAnimations.push((delta) => {
-      elapsed += delta;
-
-      const lastIndex = frames.length - 1;
-
-      if (lastIndex <= 0) return;
-
-      const cycleLength = lastIndex * 2;
-      const step = Math.floor(elapsed * fps) % cycleLength;
-
-      const nextFrameIndex =
-        step <= lastIndex
-          ? step
-          : cycleLength - step;
-
-      if (nextFrameIndex === currentFrameIndex) return;
-
-      frames[currentFrameIndex].object.visible = false;
-      frames[nextFrameIndex].object.visible = true;
-
-      currentFrameIndex = nextFrameIndex;
-    });
-
-    console.log('Ping-pong lava animation started.');
-    updateStartupProgress('lava', 1, true);
-  },
-
-  (progress) => {
-    if (progress.total > 0) {
-      updateStartupProgress('lava', progress.loaded / progress.total);
-      console.log(
-        `Loading lava animation: ${Math.round(
-          progress.loaded / progress.total * 100
-        )}%`
-      );
-    }
-  },
-
-  (error) => {
-    console.error('Lava animation failed to load:', error);
-    updateStartupProgress('lava', 1, true);
-  }
-);
+  );
+}
 
 // =====================================
 // MAIN ANIMATION LOOP
