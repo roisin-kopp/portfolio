@@ -1555,7 +1555,7 @@ const sketchbookGalleryItems = [
   { type: 'image', title: 'Stillleben', detail: 'Mit Procreate erstellt', image: './WEB_PORTFOLIO/DIGITAL/roisin_stilleben_digital.jpg' },
   { type: 'image', title: 'Chappell Roan', detail: 'Bleistiftzeichnung', image: './WEB_PORTFOLIO/ANALOG/chappellroan_pencil.png' },
   { type: 'image', title: 'Girl with Crocodile', detail: 'Bleistiftzeichnung', image: './isometric_room_starterfile.fbm/girl_drawing_pencil.png' },
-  { type: 'image', title: 'Perspective Zeichnung', detail: 'Bleistiftzeichnung', image: './WEB_PORTFOLIO/ANALOG/roisin_perpsektive_zeichnung.jpg' },
+  { type: 'image', title: 'Perspektive', detail: 'Bleistiftzeichnung', image: './WEB_PORTFOLIO/ANALOG/roisin_perpsektive_zeichnung.jpg' },
   { type: 'image', title: 'Hina Luna', detail: 'Mit IbisPaint X erstellt', image: './isometric_room_starterfile.fbm/hina_luna_drawing_final.png' },
   { type: 'image', title: 'Beasteater Plakat', detail: 'Mit IbisPaint X erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster.png' },
   { type: 'image', title: 'Beasteater Plakat', detail: 'Mit IbisPaint X erstellt', image: './isometric_room_starterfile.fbm/beasteater_poster_02.png' },
@@ -1633,7 +1633,7 @@ const floorArtworkByName = new Map([
     image: './isometric_room_starterfile.fbm/girl_drawing_pencil.png'
   }],
   ['page011', {
-    title: 'Perspective Zeichnung',
+    title: 'Perspektive',
     detail: 'Bleistiftzeichnung',
     image: './WEB_PORTFOLIO/ANALOG/roisin_perpsektive_zeichnung.jpg'
   }],
