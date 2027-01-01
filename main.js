@@ -798,6 +798,39 @@ let introState = 'waiting';
 let introFocusAmount = 0;
 const introFocusViewPosition = new THREE.Vector3();
 let introTransition = null;
+let roomFraming = null;
+
+function updateRoomFraming() {
+  if (!roomFraming) return;
+
+  const { baseOffset, points, distance } = roomFraming;
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  let scale = 1;
+  if (camera.aspect < 1) {
+    for (const point of points) {
+      scale = Math.max(scale, (distance + point.z + Math.abs(point.x) / (halfHeight * camera.aspect * 0.9)) / distance);
+    }
+  }
+
+  const ratio = scale / roomFraming.scale;
+  roomFraming.scale = scale;
+  roomCameraPosition.copy(roomCameraTarget).addScaledVector(baseOffset, scale);
+  controls.maxDistance = distance * scale * 1.12;
+
+  const scalePosition = (position, target) => position.sub(target).multiplyScalar(ratio).add(target);
+  if (characterAboutView) {
+    scalePosition(characterAboutView.position, characterAboutView.target);
+    if (characterAboutTransition?.returning) {
+      characterAboutTransition.toPosition.copy(characterAboutView.position);
+    }
+  } else if (introState === 'waiting' || introState === 'exploring') {
+    scalePosition(camera.position, controls.target);
+    controls.update();
+  } else if (introState === 'zooming-out' && introTransition) {
+    introTransition.toPosition.copy(roomCameraPosition);
+  }
+}
+
 let introLineIndex = 0;
 let introLineToken = 0;
 let introSpeechTimer = null;
@@ -1482,12 +1515,15 @@ function isOriginalBubble(name) {
   return /^Mball(?:\.\d+)?$/i.test(name);
 }
 
+const stargirlRoughVideo = './assets/stargirl_rough_compatible.mp4';
+const stargirlColourVideo = './assets/stargirl_colour_compatible.mp4';
+
 const ipadGalleryItems = [
   {
     type: 'video',
     title: 'Stargirl Rough Animation',
     detail: 'Mit IbisPaint X Erstellt',
-    src: './stargirl_rough_animation_web.mp4'
+    src: stargirlRoughVideo
   },
   {
     type: 'video',
@@ -2306,10 +2342,10 @@ const portfolioProjects = {
       { type: 'image', src: `${portfolioRoot}/DIGITAL/roisin_charakterdesign.png`, label: 'Weitere Version' }
     ]
   },
-  'stargirl_final_colour_web.mp4': {
+  [stargirlColourVideo]: {
     title: 'Stargirl Animation',
     items: [
-      { type: 'video', src: `${portfolioRoot}/DIGITAL/stargirl_rough_animation_web.mp4`, label: 'Rohanimation' },
+      { type: 'video', src: stargirlRoughVideo, label: 'Rohanimation' },
       { type: 'video', src: './models/stargirl_final_web.mp4', label: 'Weitere Version' }
     ]
   },
@@ -2380,7 +2416,7 @@ const portfolioCategories = [
         'Diese beiden Figuren habe ich in Ibis Paint X gezeichnet und dabei vor allem Blau- und Violetttöne verwendet.'],
       ['beasteater_poster_web.jpg', 'Beasteater Plakat', 'Mit IbisPaint X erstellt',
         'Für dieses Plakat habe ich eine Zeichnung mit sich wiederholender Schrift kombiniert und Grün und Schwarz verwendet.'],
-      ['stargirl_final_colour_web.mp4', 'Stargirl Animation', 'Mit IbisPaint X erstellt',
+      [stargirlColourVideo, 'Stargirl Animation', 'Mit IbisPaint X erstellt',
         'Für diese Animation habe ich einen Charakter und einen leuchtenden Stern gestaltet. Hier sieht man auch die Rohanimation und eine weitere Version.'],
       ['./red_pikmin_idle_web.mp4', 'Pikmin Animationen', 'Animation',
         'Ich habe für den roten, gelben und blauen Pikmin jeweils eine Idle-Animation mit Ibis Paint X und Alight Motion erstellt.'],
@@ -3409,8 +3445,24 @@ loader.load(
     camera.near = Math.max(maxSize / 1000, 0.01);
     camera.far = Math.max(maxSize * 100, 5000);
     camera.updateProjectionMatrix();
-    roomCameraPosition.copy(camera.position);
     roomCameraTarget.copy(roomCenter);
+    roomCameraPosition.copy(camera.position);
+    camera.updateMatrixWorld();
+    const framingPoints = [];
+    for (const x of [roomBounds.min.x, roomBounds.max.x]) {
+      for (const y of [roomBounds.min.y, roomBounds.max.y]) {
+        for (const z of [roomBounds.min.z, roomBounds.max.z]) {
+          framingPoints.push(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
+        }
+      }
+    }
+    roomFraming = {
+      baseOffset: camera.position.clone().sub(roomCenter),
+      distance: camera.position.distanceTo(roomCenter),
+      points: framingPoints,
+      scale: 1
+    };
+    updateRoomFraming();
     roomCameraReady = true;
 
     console.log('Room 06 loaded.');
@@ -4324,6 +4376,7 @@ animate();
 window.addEventListener('resize', () => {
   roomBackground.resize();
   camera.aspect = window.innerWidth / window.innerHeight;
+  updateRoomFraming();
   camera.updateProjectionMatrix();
 
   renderer.setSize(
